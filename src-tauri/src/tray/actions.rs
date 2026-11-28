@@ -358,6 +358,18 @@ fn restart_sunshine<R: Runtime>(app: &AppHandle<R>) {
     });
 }
 
+fn shutdown_request_error_message(error: &str, locale: &str) -> String {
+    if error.contains("status 401") || error.contains("HTTP 401") {
+        if locale == "zh" {
+            "Sunshine 拒绝了关闭请求（HTTP 401），面板未退出。请检查 Sunshine/Core 与 Panel 日志并确认版本匹配，然后重启 Sunshine/Core 和面板；若仍失败，请先脱敏日志，再将日志与版本信息提供给维护者检查本地鉴权凭据发布。不要手动复制凭据或修改 ACL。".to_string()
+        } else {
+            "Sunshine rejected the shutdown request (HTTP 401); the Panel remains running. Check Sunshine/Core and Panel logs and confirm versions match, then restart Sunshine/Core and the Panel. If it persists, share sanitized logs and versions with the maintainer to check local credential publishing. Do not copy credentials or change ACLs.".to_string()
+        }
+    } else {
+        error.to_string()
+    }
+}
+
 #[cfg(target_os = "windows")]
 fn recover_sunshine_service<R: Runtime>(app: &AppHandle<R>) {
     let Some(attempt) = TRAY_RUNTIME_STATE
@@ -447,8 +459,12 @@ fn shutdown_sunshine<R: Runtime>(app: &AppHandle<R>) {
                         emit_message(&shutdown_handle, "error", &message);
                     }
                     Err(error) => {
-                        error!("Sunshine shutdown request failed: {}", error);
-                        emit_message(&shutdown_handle, "error", &error);
+                        let message = shutdown_request_error_message(
+                            &error,
+                            &get_current_locale(),
+                        );
+                        error!("Sunshine shutdown request failed: {}", message);
+                        emit_message(&shutdown_handle, "error", &message);
                     }
                 }
             });
@@ -740,6 +756,8 @@ pub fn cleanup_prevent_sleep() {
 
 #[cfg(test)]
 mod tests {
+    use super::shutdown_request_error_message;
+
     const SRC: &str = include_str!("actions.rs");
 
     /// The body of a function of this file (from its signature to the next top-level item).
@@ -769,5 +787,20 @@ mod tests {
         let connect = body_of("open_connect_dialog");
         assert!(connect.contains("open_main_panel_and_emit(app, \"connect\", \"open-connect\""));
         assert!(!connect.contains("emit_to_main_when_ready"));
+    }
+
+    #[test]
+    fn shutdown_401_message_is_safe_and_does_not_echo_the_response_body() {
+        let error = "Tray action failed (status 401 Unauthorized): private-token-value";
+        let message = shutdown_request_error_message(error, "en");
+        assert!(message.contains("HTTP 401"));
+        assert!(message.contains("Panel remains running"));
+        assert!(message.contains("Check Sunshine/Core and Panel logs"));
+        assert!(message.contains("check local credential publishing"));
+        assert!(!message.contains("private-token-value"));
+
+        let message = shutdown_request_error_message(error, "zh");
+        assert!(message.contains("面板未退出"));
+        assert!(!message.contains("private-token-value"));
     }
 }

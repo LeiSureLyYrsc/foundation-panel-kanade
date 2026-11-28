@@ -33,6 +33,12 @@ test("the bottom bar of a narrow window has five destinations with full labels a
   const map = Object.fromEntries([...src.matchAll(/(\w+): \x27(overview|stream|settings-hub|assistant|more)\x27/g)].map((m) => [m[1], m[2]]))
   for (const rail of ["config", "input", "display", "system"]) assert.equal(map[rail], "settings-hub", rail)
   assert.equal(map.settings, "more"); assert.equal(map.help, "more")
+  assert.equal(map.onlineMode, undefined, 'online mode remains directly reachable from More, not squeezed into the five-item bar')
+  const useRouter = fs.readFileSync(new URL('./useRouter.js', import.meta.url), 'utf8')
+  assert.match(useRouter, /\[ROUTES\.ONLINE_MODE\]: \{ rail: 'online-mode', list: false \}/)
+  assert.match(src, /'online-mode': 'more'/)
+  const menu = fs.readFileSync(new URL('../components/SidebarMenu.vue', import.meta.url), 'utf8')
+  assert.match(menu, /MItem action icon="cloud_circle" :title="t\.m3e\.nav\.onlineMode"[\s\S]*router\.navigate\(ROUTES\.ONLINE_MODE\)/)
 })
 
 test('网络概览 is a page of the 系统 list, two steps from the rail, and opens 串流设置 › 网络 for a fix', () => {

@@ -6,6 +6,7 @@ import { useI18n } from '../desktop/i18n/index.js'
 /** Destinations of the control panel. A page is a detail entry of one back stack (see foundation-ui createNav). */
 export const ROUTES = {
   HOME: 'home', // overview: the tile page
+  ONLINE_MODE: 'online-mode', // Kanade online-mode status, available while the host is offline
   VDD_SETTINGS: 'vdd-settings',
   WELCOME: 'welcome',
   WEB_STREAM: 'web-stream',
@@ -77,6 +78,7 @@ export const ROUTES = {
 /** rail: category of the page (rail item); list: false = the page takes the whole width (no list pane) */
 export const PAGES = {
   [ROUTES.HOME]: { rail: 'overview', list: false },
+  [ROUTES.ONLINE_MODE]: { rail: 'online-mode', list: false },
   [ROUTES.WELCOME]: { rail: 'overview', list: false, push: true },
   [ROUTES.WEB_STREAM]: { rail: 'overview', list: false },
   [ROUTES.WEB_CLIENTS]: { rail: 'stream' },
@@ -135,7 +137,7 @@ export const PAGES = {
 // 开发者 sits above 面板设置 and 帮助与关于, the bottom group, so the rail above it is the same with developer mode off (the shell leaves the item out then)
 /** The pages of 个性化, in list order (the rail itself is not in RAILS: its button is in the foot of the rail). */
 export const APPEARANCE_ROUTES = Object.freeze([ROUTES.CFG_APPEARANCE, ROUTES.CFG_FROST, ROUTES.CFG_OVERVIEW, ROUTES.CFG_TRAY])
-export const RAILS = ['overview', 'stream', 'config', 'input', 'audio', 'display', 'system', 'assistant', 'developer', 'settings', 'help']
+export const RAILS = ['overview', 'online-mode', 'stream', 'config', 'input', 'audio', 'display', 'system', 'assistant', 'developer', 'settings', 'help']
 
 // the old component page is part of the component status page now
 const ALIAS = { [ROUTES.CONTROLLERS]: ROUTES.GAMEPAD, [ROUTES.COMPONENTS]: ROUTES.COMPONENT_STATUS, [ROUTES.WEB_TROUBLESHOOTING]: ROUTES.DIAGNOSTICS, [ROUTES.WEB_DISPLAY_VIDEO]: ROUTES.WEB_DISPLAY_ADVANCED }

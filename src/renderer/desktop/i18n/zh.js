@@ -1164,7 +1164,7 @@ export const zh = {
     open: '管理画质增强',
   },
   m3e: {
-    nav: { overview: '概览', stream: '串流', config: '主机设置', input: '输入与外设', audio: '音频', display: '显示与视频', system: '系统', assistant: '米塔 AI', settings: '面板设置', help: '帮助与关于', main: '主导航', barSettings: '设置', barMore: '更多', moreTitle: '更多选项', expand: '展开导航', collapse: '收起导航' },
+    nav: { overview: '概览', onlineMode: '在线模式', stream: '串流', config: '主机设置', input: '输入与外设', audio: '音频', display: '显示与视频', system: '系统', assistant: '米塔 AI', settings: '面板设置', help: '帮助与关于', main: '主导航', barSettings: '设置', barMore: '更多', moreTitle: '更多选项', expand: '展开导航', collapse: '收起导航' },
     // 个性化: the four pages (the second lines are the rows of foundation-ui rowLines)
     appearance: { theme: '主题', frost: '磨砂与动效', overview: '概览', tray: '托盘图标' },
     live: {

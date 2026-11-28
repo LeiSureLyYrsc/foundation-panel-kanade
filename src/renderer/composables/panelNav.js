@@ -6,8 +6,8 @@ import { ROUTES, RAILS } from './useRouter.js'
  */
 export function railItems(t, labels = {}) {
   const n = t.m3e.nav
-  const icons = { overview: 'home', stream: 'cast_connected', config: 'tune', input: 'sports_esports', audio: 'volume_up', display: 'desktop_windows', system: 'build', assistant: 'smart_toy', settings: 'settings', help: 'help', developer: 'terminal' }
-  return RAILS.map((id) => ({ id, icon: icons[id], label: labels[id] ?? n[id] }))
+  const icons = { overview: 'home', 'online-mode': 'cloud_circle', stream: 'cast_connected', config: 'tune', input: 'sports_esports', audio: 'volume_up', display: 'desktop_windows', system: 'build', assistant: 'smart_toy', settings: 'settings', help: 'help', developer: 'terminal' }
+  return RAILS.map((id) => ({ id, icon: icons[id], label: labels[id] ?? (id === 'online-mode' ? n.onlineMode : n[id]) }))
 }
 
 /** The row id of foundation-ui's rowLines for a page of the list panes (the second line and the search words of the page). */
@@ -95,7 +95,7 @@ export function pageItems(t, rail, runtime = {}) {
 
 // The bottom bar of a narrow window (the Material navigation bar takes three to five destinations; nine crammed their labels): the overview, the stream,
 // ONE entry for the four settings categories (it opens a list of them), 米塔 AI, and 更多 (panel settings, help and about, search, sponsor).
-export const BAR_GROUP_OF = { overview: 'overview', stream: 'stream', config: 'settings-hub', input: 'settings-hub', audio: 'settings-hub', display: 'settings-hub', system: 'settings-hub', assistant: 'assistant', settings: 'more', help: 'more', appearance: 'more', developer: 'more' }
+export const BAR_GROUP_OF = { overview: 'overview', 'online-mode': 'more', stream: 'stream', config: 'settings-hub', input: 'settings-hub', audio: 'settings-hub', display: 'settings-hub', system: 'settings-hub', assistant: 'assistant', settings: 'more', help: 'more', appearance: 'more', developer: 'more' }
 export function barItems(t) {
   const n = t.m3e.nav
   return [

@@ -59,6 +59,7 @@ export function kanadeOnlineActions({ state, busy } = {}) {
 
 const labels = {
   'panel.title': ['Online mode', '在线模式'],
+  'panel.statusTitle': ['Connection status', '连接状态'],
   'panel.description': ['Kanade authorization does not replace the native Sunshine PIN.', 'Kanade 授权不能替代 Sunshine 原生 PIN。'],
   'note.per_connection': ['Authorization, pairing and streaming are reported separately for this connection.', '授权、配对和串流仅针对当前连接，分别报告。'],
   'note.absence': ['Local network access and native PIN are still available.', '仍可使用局域网连接与原生 PIN。'],
@@ -77,6 +78,7 @@ const labels = {
   paired: ['Paired', '已配对'], unpaired: ['Not paired', '未配对'], active: ['Streaming now', '正在串流'], idle: ['Not streaming', '没有串流'], unknown: ['Unknown', '未知'],
   'action.refresh': ['Refresh', '刷新'], 'action.companion': ['Open companion', '打开 companion'],
   'action.user_center': ['Open User Center', '打开 User Center'], 'action.native_pin': ['Enter native PIN', '输入原生 PIN'],
+  'action.native_pin_failed': ['Could not open the native PIN window.', '无法打开 Sunshine 原生 PIN 窗口。'],
   'action_reason.busy': ['Reading host status.', '正在读取主机状态。'],
   'action_reason.no_handler': ['No trusted way to open it.', '尚无可信打开方式。'],
   'action_reason.unsupported_host': ['No compatible online mode.', '没有兼容的在线模式。'],

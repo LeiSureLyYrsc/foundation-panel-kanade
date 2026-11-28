@@ -66,6 +66,7 @@
         <DevHub v-else-if="entry.id === ROUTES.DEV_HUB" :locale="locale" :pages="devHubPages" @open="(p) => openRoute(p.route)" />
         <DeveloperPages v-else-if="DEV_PAGES.includes(entry.id)" :key="entry.id" :page="entry.id" :locale="locale" :version="currentVersion" :consent="telemetry.consent.value" :consent-ready="telemetry.loaded.value" :error-context="errorContext" :simulate-host="simulateHost" @disabled="leaveDeveloper" @notify="(text) => useNotify().snack(text)" />
         <AboutPage v-else-if="entry.id === ROUTES.ABOUT" :preview-loader="() => panelTelemetry.preview()" :current-version="currentVersion" :update-info="updateInfo" :locale="locale" :check="handleCheckForUpdates" :on-refresh="() => announcements.refresh(true)" :consent="telemetry.consent.value" @consent="telemetry.answer" :errors="telemetry.errors.value" @errors="telemetry.setErrors" support-link @open-update-source="router.navigate(ROUTES.PANEL_SETTINGS)" :include-prerelease="includePrerelease" @channel-change="setIncludePrerelease" @open-update="showUpdateDialog = true" @open="actions_openExternal" @open-developer="router.navigate(ROUTES.DEVELOPER)" />
+        <OnlineModePage v-else-if="entry.id === ROUTES.ONLINE_MODE" />
         <ControlPanelPage
           v-else-if="entry.id === ROUTES.PANEL_SETTINGS || entry.id === ROUTES.HELP"
           :page="entry.id"
@@ -106,6 +107,7 @@
       <div class="panel-more-version"><MBrand :size="20" /><MCaptionVersion :version="currentVersion" :build="buildInfo" :os="osName()" :locale="locale" :update="notice.version" @copied="onVersionCopied" @open-update="moreGo(openUpdates)" /></div>
       <MGroup>
         <MItem action icon="search" :title="t.m3e.search" @click="moreGo(() => uni.show())" />
+        <MItem action icon="cloud_circle" :title="t.m3e.nav.onlineMode" :selected="router.currentRoute.value === ROUTES.ONLINE_MODE" @click="moreGo(() => router.navigate(ROUTES.ONLINE_MODE))" />
         <MItem action icon="settings" :title="t.m3e.nav.settings" :text="settingsList.lines.value.panel" :tone="notice.dot ? 'warn' : ''" @click="moreGo(() => onRail({ id: 'settings' }))" />
         <MItem v-if="developerMode.enabled.value" action icon="terminal" :title="devmodeTexts(locale).rail" @click="moreGo(() => router.navigate(ROUTES.DEV_HUB))" />
         <MItem action icon="palette" :title="appearanceLabel" :text="settingsList.lines.value['config:appearance']" @click="moreGo(() => router.navigate(ROUTES.SETTINGS_HUB, { section: 'appearance' }))" />
@@ -170,6 +172,7 @@ import MicrophonePage from './m3e/MicrophonePage.vue'
 import AppearancePage from './m3e/AppearancePage.vue'
 import UsbPage from './m3e/UsbPage.vue'
 import AboutPage from './m3e/AboutPage.vue'
+import OnlineModePage from './m3e/OnlineModePage.vue'
 import DeveloperPages from './m3e/DeveloperPages.vue'
 import { registerPanelReport } from '../composables/developerReport.js'
 import ComponentStatusPage from './m3e/ComponentStatusPage.vue'
@@ -196,6 +199,7 @@ import { useTools } from '../composables/useTools.js'
 import { useTouchWindowDrag } from '../composables/useTouchWindowDrag.js'
 import { createUtilityTools } from '../composables/toolsRegistry.js'
 import { ROUTES, PAGES, APPEARANCE_ROUTES, routeForWebPath, routeOfPlace, webPathOf, isPhone } from '../composables/useRouter.js'
+import { offlineOverlayFor } from '../composables/panelAvailability.js'
 import { framedMove } from '../composables/frameFollow.js'
 import { PANEL_PAGE_PATHS, requestPanelPage } from '../composables/panelParts.js'
 import { proxyBlock } from '../composables/proxyBlock.js'
@@ -400,16 +404,15 @@ const forceProxyState = (event) => { proxyBlock.attempts = Number(event.detail?.
 window.addEventListener('panel-force-host-state', forceHostState)
 window.addEventListener('panel-force-proxy-state', forceProxyState)
 onBeforeUnmount(() => { window.removeEventListener('panel-force-host-state', forceHostState); window.removeEventListener('panel-force-proxy-state', forceProxyState) })
-// the pages of the panel itself, which work without the host: 面板设置, 个性化, 帮助与关于, 公告 (from the announcement feed), the diagnostics, 米塔 AI, the guide
-const NEEDS_NO_HOST = new Set([ROUTES.DOCTOR, ROUTES.RESET, ROUTES.SUNSHINE_SERVICE, ROUTES.DEVELOPER, ROUTES.PANEL_SETTINGS, ...APPEARANCE_ROUTES, ROUTES.AI_ASSISTANT, ROUTES.HELP, ROUTES.ABOUT, ROUTES.ANNOUNCEMENTS, ROUTES.SETTINGS_HUB, ROUTES.DIAGNOSTICS, ROUTES.WELCOME, ROUTES.DEV_ISSUES, ROUTES.DEV_LOGS, ROUTES.DEV_API, ROUTES.DEV_FLAGS, ROUTES.DEV_BUILD, ROUTES.DEV_TESTS, ROUTES.DEV_HUB])
+// the pages of the panel itself, which work without the host: 面板设置, 个性化, 帮助与关于, 公告, 日志与诊断, 在线模式, 米塔 AI and the guide
 // The host cannot be used for one of three causes, and the content area is then ONE status page (MScene status): the host is down, it runs and does not answer, or the panel's own proxy does not answer the window.
-// The rail and the caption bar stay: the pages of the panel itself (NEEDS_NO_HOST) still work and open as always. What needs the host does not look live: the pages give way to the status page and are inert, the
+// The rail and the caption bar stay: the pages in OFFLINE_AVAILABLE_ROUTES still work and open as always. What needs the host does not look live: the pages give way to the status page and are inert, the
 // frame stays mounted but hidden, so an unsaved edit is there when the connection is back, and 连接设备 (it pairs through the host) is disabled.
 const hostUnusable = computed(() => hostSimulated.value === 'offline' || hostSimulated.value === 'unresponsive' || proxyBlock.blocked || hostConn.state.status !== 'online')
 const offlineCause = computed(() => (hostSimulated.value === 'offline' ? 'down' : hostSimulated.value === 'unresponsive' ? 'unresponsive' : proxyBlock.blocked ? 'proxy' : hostConn.state.verdict === 'unresponsive' ? 'unresponsive' : 'down'))
 const offlineState = computed(() => (hostSimulated.value === 'offline' ? { ...hostConn.state, status: 'offline', verdict: 'down', fails: 3, round: 1, nextIn: 5, probing: false, error: '' } : hostSimulated.value === 'unresponsive' ? { ...hostConn.state, status: 'offline', verdict: 'unresponsive', fails: 3, round: 1, nextIn: 5, probing: false, error: '' } : proxyBlock.blocked ? { status: 'offline', verdict: 'proxy', fails: proxyBlock.attempts, round: 1, nextIn: 0, probing: proxyBlock.checking, mode: '', error: '' } : hostConn.state))
 const retryOffline = () => (proxyBlock.blocked ? proxyBlock.retryNow() : hostConn.retry())
-const offlineShown = computed(() => hostUnusable.value && !NEEDS_NO_HOST.has(router.currentRoute.value))
+const offlineShown = computed(() => offlineOverlayFor(hostUnusable.value, router.currentRoute.value))
 watch(hostUnusable, (on) => { if (on) connect.open.value = false })
 function simulateHost(kind) {
   clearTimeout(hostSimulatedTimer)
@@ -463,9 +466,9 @@ const announcements = useAnnouncements({ locale, version: announceVersion })
 const appearanceLabel = computed(() => labelOf(locale.value, 'shell.appearance'))
 const announcementsUnread = announcements.unread
 // a dot on the help rail while an update is waiting (the about page checks and opens the update sheet)
-const rail = computed(() => railItems(t.value, { developer: devmodeTexts(locale.value).rail }).filter((item) => item.id !== 'developer' || developerMode.enabled.value).map((item) => (item.id === 'overview' && announcementsUnread.value ? { ...item, badge: announcementsUnread.value } : item.id === 'settings' && notice.value.dot ? { ...item, badge: 'dot' } : item.id === 'assistant' && mitaState.unread ? { ...item, badge: 'dot' } : item.id === 'developer' && devActivity.unseen.value ? { ...item, badge: 'dot' } : item)))
+const rail = computed(() => railItems(t.value, { developer: devmodeTexts(locale.value).rail, 'online-mode': t.value.m3e.nav.onlineMode }).filter((item) => item.id !== 'developer' || developerMode.enabled.value).map((item) => (item.id === 'overview' && announcementsUnread.value ? { ...item, badge: announcementsUnread.value } : item.id === 'settings' && notice.value.dot ? { ...item, badge: 'dot' } : item.id === 'assistant' && mitaState.unread ? { ...item, badge: 'dot' } : item.id === 'developer' && devActivity.unseen.value ? { ...item, badge: 'dot' } : item)))
 // the one-time thank-you line after the guided first run
-const railLabel = (id) => (id === 'developer' ? devmodeTexts(locale.value).rail : id === 'appearance' ? appearanceLabel.value : t.value.m3e.nav[id])
+const railLabel = (id) => (id === 'developer' ? devmodeTexts(locale.value).rail : id === 'appearance' ? appearanceLabel.value : id === 'online-mode' ? t.value.m3e.nav.onlineMode : t.value.m3e.nav[id])
 // Developer mode (seven taps on the version in 关于): the row of 开发者选项 in 系统, and the overlays the page chose, applied at start
 const developerMode = useDeveloperMode()
 const devActivity = useDevActivity() // the dot of the 开发者 rail: something new in the host's repository since the last look at Issue 与 PR
@@ -726,7 +729,7 @@ const onRail = (item) => {
   if (item.id === 'config') { loadHostData(); openConfig({ tab: 'general' }); router.navigate(ROUTES.CAT_CONFIG); return }
   // the stream rail opens on its first page: the frame has to show it
   if (item.id === 'stream') { router.navigate(ROUTES.CAT_STREAM); if (!isPhone()) emit('webui-navigate', webPathOf(ROUTES.WEB_CLIENTS)); return } // a phone has the stream hub: no page opens by itself
-  router.navigate({ overview: ROUTES.HOME, settings: ROUTES.PANEL_SETTINGS, help: ROUTES.HELP, stream: ROUTES.CAT_STREAM, input: ROUTES.CAT_INPUT, audio: ROUTES.CAT_AUDIO, display: ROUTES.CAT_DISPLAY, system: ROUTES.CAT_SYSTEM, assistant: ROUTES.AI_ASSISTANT, developer: ROUTES.CAT_DEVELOPER }[item.id])
+  router.navigate({ overview: ROUTES.HOME, 'online-mode': ROUTES.ONLINE_MODE, settings: ROUTES.PANEL_SETTINGS, help: ROUTES.HELP, stream: ROUTES.CAT_STREAM, input: ROUTES.CAT_INPUT, audio: ROUTES.CAT_AUDIO, display: ROUTES.CAT_DISPLAY, system: ROUTES.CAT_SYSTEM, assistant: ROUTES.AI_ASSISTANT, developer: ROUTES.CAT_DEVELOPER }[item.id])
   const first = nav.list.value && nav.defaultDetailOf(nav.list.value)
   const path = first && webPathOf(first.id)
   if (path) emit('webui-navigate', path)
@@ -826,7 +829,7 @@ const openDestination = (id) => jumps.jump(() => {
   if (id.startsWith('downloads:')) { emit('webui-navigate', `/downloads?platform=${encodeURIComponent(id.slice(10))}`); router.navigate(ROUTES.WEB_DOWNLOADS); return }
   const web = { clients: ROUTES.WEB_CLIENTS, apps: ROUTES.WEB_APPS, settings: ROUTES.WEB_CONFIG, downloads: ROUTES.WEB_DOWNLOADS }
   if (id === 'settings') { openConfig({ tab: 'general' }); return }
-  const route = web[id] || { gamepad: ROUTES.GAMEPAD, microphone: ROUTES.MICROPHONE, usb: ROUTES.USB, vdd: ROUTES.VDD_SETTINGS, quality: ROUTES.HDR_ENHANCED, components: ROUTES.COMPONENTS, diagnostics: ROUTES.DIAGNOSTICS, assistant: ROUTES.AI_ASSISTANT }[id]
+  const route = web[id] || { gamepad: ROUTES.GAMEPAD, microphone: ROUTES.MICROPHONE, usb: ROUTES.USB, vdd: ROUTES.VDD_SETTINGS, quality: ROUTES.HDR_ENHANCED, components: ROUTES.COMPONENTS, diagnostics: ROUTES.DIAGNOSTICS, assistant: ROUTES.AI_ASSISTANT, 'online-mode': ROUTES.ONLINE_MODE }[id]
   if (route) openRoute(route)
 })
 const openRoute = (route) => {

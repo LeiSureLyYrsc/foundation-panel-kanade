@@ -1164,7 +1164,7 @@ Output only one short sentence, no explanation. Reply in English.`,
     open: 'Manage image enhancement',
   },
   m3e: {
-    nav: { overview: 'Overview', stream: 'Stream', config: 'Host settings', input: 'Input & devices', audio: 'Audio', display: 'Display & video', system: 'System', assistant: 'Mita AI', settings: 'Panel settings', help: 'Help & about', main: 'Main navigation', barSettings: 'Settings', barMore: 'More', moreTitle: 'More options', expand: 'Expand navigation', collapse: 'Collapse navigation' },
+    nav: { overview: 'Overview', onlineMode: 'Online mode', stream: 'Stream', config: 'Host settings', input: 'Input & devices', audio: 'Audio', display: 'Display & video', system: 'System', assistant: 'Mita AI', settings: 'Panel settings', help: 'Help & about', main: 'Main navigation', barSettings: 'Settings', barMore: 'More', moreTitle: 'More options', expand: 'Expand navigation', collapse: 'Collapse navigation' },
     // 个性化: the four pages (the second lines are the rows of foundation-ui rowLines)
     appearance: { theme: 'Theme', frost: 'Frost and motion', overview: 'Overview', tray: 'Tray icon' },
     live: {

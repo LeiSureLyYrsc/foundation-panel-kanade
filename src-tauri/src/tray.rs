@@ -1476,6 +1476,18 @@ pub async fn tray_popup_refresh_online_mode(window: tauri::WebviewWindow, token:
     Ok(state.online_mode())
 }
 
+/// Read the versioned online-mode projection for the real Panel window. This
+/// uses the same authenticated local Core client as the tray and intentionally
+/// does not query the Panel's selected/remote Sunshine target.
+#[tauri::command]
+pub async fn panel_online_mode_state(window: tauri::WebviewWindow) -> Result<serde_json::Value, String> {
+    if window.label() != "main" {
+        return Err("Online mode is available from the main panel only".into());
+    }
+    let state = sunshine::get_tray_state().await.map_err(|_| "Online mode state unavailable".to_string())?;
+    Ok(state.online_mode())
+}
+
 /// A slider of the tray's quick page was released (key: resolution | refresh | dpi | bitrate): the menu stays open; resolves when the value is set, rejects with the reason. What it resolves with is a notice
 /// for the page: null, or for the scale `{ requested, applied, clamped: true, max }` when the display does not allow the step without signing out and the highest one it allows was set.
 #[tauri::command]

@@ -350,6 +350,29 @@ const INJECT_SCRIPT: &str = include_str!("../inject-script.js");
 /// 调皮的404页面（当Sunshine未启动时显示，编译时从文件读取）
 const ERROR_404_PAGE: &str = include_str!("../error-404.html");
 
+/// A static, non-sensitive explanation for an authorization failure on a real
+/// Web UI document navigation. Keep this independent of the upstream response:
+/// an auth page must never echo a token, request URL, or upstream error body.
+const LOCAL_AUTH_FAILURE_HTML: &str = r#"<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sunshine authorization failed</title>
+</head>
+<body>
+  <h1>Sunshine authorization failed (HTTP 401)</h1>
+  <p>The local Panel and Sunshine could not authenticate this page. The host credential may be unpublished, rotated, or the Core and Panel may be out of sync.</p>
+  <h2>Recovery</h2>
+  <p>Check Sunshine/Core and Panel logs and confirm their versions match. Restart Sunshine/Core and the Panel. If it persists, share sanitized logs and versions with the maintainer to check local credential publishing. Do not copy credentials or change ACLs.</p>
+  <hr>
+  <h1 lang="zh-CN">Sunshine 鉴权失败（HTTP 401）</h1>
+  <p lang="zh-CN">本地面板与 Sunshine 未能完成此页面请求，主机凭据可能尚未发布、已轮换，或 Core 与 Panel 状态不同步。</p>
+  <h2 lang="zh-CN">恢复建议</h2>
+  <p lang="zh-CN">检查 Sunshine/Core 与 Panel 日志并确认版本匹配，然后重启 Sunshine/Core 和面板。如果仍失败，请先脱敏日志，再将日志与版本信息提供给维护者检查本地凭据发布流程。不要复制凭据或修改 ACL。</p>
+</body>
+</html>"#;
+
 fn is_trusted_local_browser_url(value: &str) -> bool {
     let Ok(url) = url::Url::parse(value) else {
         return false;
@@ -1078,6 +1101,61 @@ fn proxy_response_body_limit(
     (!is_allowlisted_stream).then_some(MAX_PROXY_RESPONSE_BODY_BYTES)
 }
 
+/// Only replace an unauthorized GUI frame navigation. APIs, scripts, styles,
+/// images, and other resources retain Sunshine's original response unchanged.
+fn is_gui_document_navigation(
+    url: &str,
+    method: &axum::http::Method,
+    headers: &axum::http::HeaderMap,
+) -> bool {
+    if method != axum::http::Method::GET {
+        return false;
+    }
+
+    let Ok(url) = url::Url::parse(url) else {
+        return false;
+    };
+    let path = url.path();
+    if is_api_request(path)
+        || is_external_proxy_request(path)
+        || is_steam_api_request(path)
+        || is_hashed_asset(path)
+    {
+        return false;
+    }
+
+    let is_document = headers
+        .get("sec-fetch-dest")
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| {
+            value.eq_ignore_ascii_case("document") || value.eq_ignore_ascii_case("iframe")
+        });
+    let is_navigation = headers
+        .get("sec-fetch-mode")
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.eq_ignore_ascii_case("navigate"));
+
+    is_document && is_navigation
+}
+
+fn local_auth_failure_document_response() -> Response {
+    axum::http::Response::builder()
+        .status(axum::http::StatusCode::UNAUTHORIZED)
+        .header(
+            axum::http::header::CONTENT_TYPE,
+            "text/html; charset=utf-8",
+        )
+        .header(axum::http::header::CACHE_CONTROL, "no-store")
+        .header("referrer-policy", "no-referrer")
+        .header("x-content-type-options", "nosniff")
+        .header(
+            "content-security-policy",
+            "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors http://tauri.localhost tauri://localhost",
+        )
+        .body(Body::from(LOCAL_AUTH_FAILURE_HTML))
+        .expect("static local auth error response is valid")
+}
+
 async fn read_limited_response_bytes(
     mut response: reqwest::Response,
     max_bytes: usize,
@@ -1755,6 +1833,15 @@ async fn fetch_and_proxy(
         .and_then(|v| v.to_str().ok())
         .unwrap_or("text/html");
 
+    if status == axum::http::StatusCode::UNAUTHORIZED
+        && is_gui_document_navigation(url, method, headers)
+    {
+        // Preserve the host's 401 status, but replace its body only for a real
+        // GUI document navigation. API and asset callers still get the exact
+        // upstream response.
+        return Ok(local_auth_failure_document_response());
+    }
+
     // 判断是否需要注入脚本
     let needs_injection = should_inject_script(url, content_type);
     let final_body = if needs_injection {
@@ -2127,6 +2214,32 @@ mod tests {
         format!("http://{}", addr)
     }
 
+    async fn spawn_retryable_response_server(
+        status: &'static str,
+        content_type: &'static str,
+        body: &'static str,
+    ) -> String {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+
+        tokio::spawn(async move {
+            // Authenticated requests deliberately retry one 401 with a
+            // freshly-read credential, so keep the fixture alive for both.
+            for _ in 0..2 {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let mut request_buf = [0_u8; 1024];
+                let _ = stream.read(&mut request_buf).await;
+                let response = format!(
+                    "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len(),
+                );
+                stream.write_all(response.as_bytes()).await.unwrap();
+            }
+        });
+
+        format!("http://{}", addr)
+    }
+
     async fn spawn_one_shot_unknown_length_server(body: &'static str) -> String {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
@@ -2155,6 +2268,96 @@ mod tests {
 
         std::fs::write(&path, "not-a-token").unwrap();
         assert!(read_local_auth_token_from(&path).is_err());
+    }
+
+    #[test]
+    fn gui_iframe_navigation_is_distinguished_from_api_and_non_navigation_requests() {
+        let mut navigation_headers = axum::http::HeaderMap::new();
+        navigation_headers.insert("sec-fetch-dest", "iframe".parse().unwrap());
+        navigation_headers.insert("sec-fetch-mode", "navigate".parse().unwrap());
+
+        assert!(is_gui_document_navigation(
+            "https://127.0.0.1:47990/apps",
+            &axum::http::Method::GET,
+            &navigation_headers,
+        ));
+        assert!(!is_gui_document_navigation(
+            "https://127.0.0.1:47990/api/config",
+            &axum::http::Method::GET,
+            &navigation_headers,
+        ));
+        assert!(!is_gui_document_navigation(
+            "https://127.0.0.1:47990/apps",
+            &axum::http::Method::POST,
+            &navigation_headers,
+        ));
+
+        let mut resource_headers = axum::http::HeaderMap::new();
+        resource_headers.insert("sec-fetch-dest", "script".parse().unwrap());
+        resource_headers.insert("sec-fetch-mode", "no-cors".parse().unwrap());
+        assert!(!is_gui_document_navigation(
+            "https://127.0.0.1:47990/apps",
+            &axum::http::Method::GET,
+            &resource_headers,
+        ));
+    }
+
+    #[tokio::test]
+    async fn proxy_replaces_iframe_401_and_keeps_api_body_and_status() {
+        let mut navigation_headers = axum::http::HeaderMap::new();
+        navigation_headers.insert("sec-fetch-dest", "iframe".parse().unwrap());
+        navigation_headers.insert("sec-fetch-mode", "navigate".parse().unwrap());
+
+        let page_url = spawn_retryable_response_server(
+            "401 Unauthorized",
+            "text/html; charset=utf-8",
+            "upstream-sensitive-body",
+        )
+        .await;
+        let page = fetch_and_proxy(
+            &format!("{page_url}/apps"),
+            &axum::http::Method::GET,
+            &navigation_headers,
+            &Bytes::new(),
+            false,
+        )
+        .await
+        .unwrap();
+        assert_eq!(page.status(), axum::http::StatusCode::UNAUTHORIZED);
+        assert_eq!(page.headers()[axum::http::header::CACHE_CONTROL], "no-store");
+        let csp = page.headers()["content-security-policy"].to_str().unwrap();
+        assert!(csp.contains("frame-ancestors http://tauri.localhost tauri://localhost"));
+        assert!(!csp.contains("frame-ancestors 'none'"));
+        let page_body = axum::body::to_bytes(page.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let page_text = String::from_utf8(page_body.to_vec()).unwrap();
+        assert!(page_text.contains("Sunshine authorization failed"));
+        assert!(page_text.contains("Sunshine 鉴权失败"));
+        assert!(!page_text.contains("upstream-sensitive-body"));
+        assert!(!page_text.contains("local-auth.token"));
+        assert!(!page_text.contains("X-Sunshine-Local-Token"));
+
+        let api_url = spawn_retryable_response_server(
+            "401 Unauthorized",
+            "application/json",
+            "upstream-api-error",
+        )
+        .await;
+        let api = fetch_and_proxy(
+            &format!("{api_url}/api/config"),
+            &axum::http::Method::GET,
+            &navigation_headers,
+            &Bytes::new(),
+            false,
+        )
+        .await
+        .unwrap();
+        assert_eq!(api.status(), axum::http::StatusCode::UNAUTHORIZED);
+        let api_body = axum::body::to_bytes(api.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        assert_eq!(api_body.as_ref(), b"upstream-api-error");
     }
 
     #[tokio::test]
