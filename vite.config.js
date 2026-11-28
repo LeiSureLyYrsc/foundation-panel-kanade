@@ -4,6 +4,7 @@ import vuePlugin from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname } from 'node:path'
+import { trayStartPageCompat } from './src/renderer/ctxmenu/trayStartPageCompat.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
@@ -119,6 +120,7 @@ export default defineConfig(() => ({
     },
   },
   plugins: [
+    trayStartPageCompat(foundationUi),
     compactDesktopLocales(),
     vuePlugin({ template: { compilerOptions: { isCustomElement: (tag) => tag.startsWith('md-') } } }),
   ],

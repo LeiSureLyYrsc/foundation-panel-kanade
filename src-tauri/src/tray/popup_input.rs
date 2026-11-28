@@ -567,8 +567,15 @@ fn compose_state(app: &AppHandle, slow: &Slow, fresh: bool) -> Value {
     *SHOWN_TARGET.lock().unwrap_or_else(|p| p.into_inner()) = if sliders.get("target").is_some_and(|t| !t.is_null()) { slow.target_device.clone() } else { None };
 
     let prefs = tray_prefs::current();
+    // Read the projection at emit time rather than retaining a snapshot across the awaits above.
+    let online_mode = {
+        let runtime = TRAY_RUNTIME_STATE.lock().unwrap_or_else(|p| p.into_inner());
+        let (state, connection, _) = runtime.menu_snapshot();
+        state.filter(|_| connection == CoreConnectionState::Connected).map(|state| state.online_mode())
+    };
     json!({
         "locale": locale,
+        "online_mode": online_mode,
         "connection": match connection { CoreConnectionState::Connected => "connected", CoreConnectionState::Connecting => "connecting", CoreConnectionState::Disconnected => "disconnected" },
         "host": tray_state.as_ref().map(|state| host_word(&state.status)).unwrap_or("idle"),
         "rtss": slow.rtss,

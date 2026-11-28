@@ -16,6 +16,7 @@ import { hostBase, hostFetch } from '../composables/hostBase.js'
 import { useI18n } from '../desktop/i18n/index.js'
 import { openBigScreenWithNotice } from '../composables/openBigScreen.js'
 import { pipelineAverages, perfExtras } from '../composables/liveSession.js'
+import { onlineModeText } from '../ctxmenu/kanadeOnlineMode.js'
 
 const props = defineProps({
   runtime: { type: Object, required: true },
@@ -308,6 +309,7 @@ const supportSections = computed(() => [
 <template>
   <MPage :title="t.m3e.nav.overview" wide full>
     <template #actions>
+      <MButton variant="tonal" icon="cloud_circle" @click="emit('open', 'online-mode')">{{ onlineModeText(locale, 'panel.title') }}</MButton>
       <MButton v-if="edit" variant="tonal" icon="check" @click="edit = false">{{ h.done }}</MButton>
       <MIconButton v-else icon="edit" data-coach="home-edit" :label="h.edit" @click="edit = true" />
     </template>

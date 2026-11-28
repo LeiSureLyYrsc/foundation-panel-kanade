@@ -1,8 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { installTrayTheme } from './trayTheme.js'
 import { trayTransport } from './menuPopupTransport.js'
+import { trayStartPageCompat } from '../ctxmenu/trayStartPageCompat.js'
 import { SLIDER_KEYS, TILE_IDS, TRAY_DENSITIES, TRAY_ITEM_IDS, VARIANTS, modelIds, normalizeLayout, openingDensity, tileItemIds } from 'foundation-ui/tray/trayModel.js'
 import { TRAY_PREFS_DEFAULT } from 'foundation-ui/tray/trayPrefs.js'
 
@@ -55,8 +58,28 @@ test('the commands and events: both sides name the same ones, and main.rs regist
 
 test('the menu window page shows both menus; the tray page does not tell the host the window loaded twice', () => {
   const main = read('src/renderer/ctxmenu/main.js')
-  assert.match(main, /MMenuPopup, MTrayPopup/); assert.match(main, /h\(MTrayPopup, \{ transport: tray \}\)/)
+  assert.match(main, /MMenuPopup, MTrayPopup/); assert.match(main, /h\(MTrayPopup, \{ transport: tray \}, \{/)
+  assert.match(main, /'start-page': \(\{ state, token \}\) => h\(TrayOnlineMode/)
   assert.match(read('src/renderer/composables/menuPopupTransport.js'), /loaded: \(\) => \{\}/)
+})
+
+test('the locked popup compiles the start-page slot into both measured menu layouts', () => {
+  const foundationUi = resolve(dirname(fileURLToPath(import.meta.resolve('foundation-ui'))), '..')
+  const compat = trayStartPageCompat(foundationUi)
+  const transform = (relative) => {
+    const file = resolve(foundationUi, relative)
+    const source = readFileSync(file, 'utf8')
+    return compat.transform(source, file).code
+  }
+  const menu = transform('src/vue/MTrayMenu.vue')
+  const popup = transform('src/vue/MTrayPopup.vue')
+
+  assert.match(menu, /<slot v-if="nav\.current === model\.root" name="start-page" \/>/)
+  assert.match(menu, /<slot v-if="name === model\.order\[0\] && !editing" name="start-page" \/>/)
+  assert.match(popup, /<template v-if="\$slots\['start-page'\]" #start-page>/)
+  assert.match(popup, /<slot name="start-page" :state="state" :token="token" \/>/)
+  assert.match(read('vite.config.js'), /trayStartPageCompat\(foundationUi\)/)
+  assert.throws(() => compat.transform(`${readFileSync(resolve(foundationUi, 'src/vue/MTrayPopup.vue'), 'utf8')}\n<!-- changed -->`, resolve(foundationUi, 'src/vue/MTrayPopup.vue')), /refusing an imprecise rewrite/)
 })
 
 test('the icon\'s events go through popup_input (the three gestures are the person\'s choice), the native menu is the fallback, and the single and double click are not both fired', () => {
@@ -157,7 +180,7 @@ test('touch density: the host tells the menu what opened it and the person\'s ch
   assert.match(prefs, /density: "auto"\.into\(\)/); assert.match(prefs, /#\[serde\(rename_all = "camelCase", default\)\]/)
   // what the state carries, and where the icon's click is read (first thing in the callback, while the message is being dispatched)
   assert.match(inputRs, /"touch": input_source::facts\(\)\.to_json\(\)/); assert.match(inputRs, /"density": prefs\.density/)
-  assert.match(inputRs, /input_source::note_icon_event\(\);\n    let Some\(app\) = ctx_popup::app\(\)/)
+  assert.match(inputRs, /input_source::note_icon_event\(\);\r?\n    let Some\(app\) = ctx_popup::app\(\)/)
   // the Win32 calls named by the documentation, and the documented constants
   for (const k of ['GetCurrentInputMessageSource', 'GetMessageExtraInfo', '0x2003', 'GetSystemMetrics(95)', '0x04 => Source::Touch', '0x08 => Source::Pen', '0x02 => Source::Mouse']) assert.ok(src.includes(k), k)
   // the same rule in JS: a finger or a pen, else slate posture when the press is unknown, a digitizer alone never
