@@ -61,7 +61,8 @@ test('the values round-trip as everywhere else: max_bitrate defaults to 0 (è‡ªåŠ
 
 test('the settings page writes the same keys through the same state as before (the rows only changed their look)', () => {
   const view = read('views/SettingsView.vue')
-  for (const key of ['autoStart', 'startMinimized', 'autoStartSunshine', 'autoYieldOnLaunch', 'gamepadCursorEnabled', 'oskAutoOpen', 'navSounds', 'notifications', 'connectionNotify', 'updateNotify']) assert.ok(view.includes(`key: '${key}'`), key)
+  for (const key of ['autoStart', 'startMinimized', 'autoYieldOnLaunch', 'gamepadCursorEnabled', 'oskAutoOpen', 'navSounds', 'notifications', 'connectionNotify', 'updateNotify']) assert.ok(view.includes(`key: '${key}'`), key)
+  assert.doesNotMatch(view, /key: 'autoStartSunshine'/, 'the panel cannot ask the host to start with the GUI')
   assert.match(view, /disabled: !settings\.value\.notifications/)
   assert.match(view, /@update-value="setBigScreenSetting"/)
   assert.match(view, /<SettingsActions @reset="resetSettings" @save="saveSettings"/)

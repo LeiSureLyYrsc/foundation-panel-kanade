@@ -27,7 +27,7 @@ test('the proxy gate is quiet for about 25 s of tries, longer than a cold start 
 test('the shell reads the host through hostData only (the module the dedicated host channel will replace), and draws the kept configuration at once', () => {
   const shell = read('../components/SidebarMenu.vue')
   assert.doesNotMatch(shell, /sunshine\.probeHost\(/); assert.doesNotMatch(shell, /fetch\(`\$\{base\}\/api\/config`\)/)
-  assert.match(shell, /const keptHostConfig = hostData\.peek\('config'\)\nif \(keptHostConfig\) hostConfig\.value = keptHostConfig/)
+  assert.match(shell, /const keptHostConfig = hostData\.peek\('config'\)\r?\nif \(keptHostConfig\) hostConfig\.value = keptHostConfig/)
   assert.match(shell, /hostData\.refreshConfig\(\)/)
   const module = read('./hostData.js')
   assert.match(module, /probe: \(timeoutMs\) => sunshine\.probeHost\(timeoutMs\)/); assert.match(module, /peek\(topic\)/)

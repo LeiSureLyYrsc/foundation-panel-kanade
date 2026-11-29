@@ -19,7 +19,7 @@ const tauriInternals = {
   transformCallback: () => 1,
   invoke: async (command, args) => {
     if (command === 'get_desktop_settings') {
-      return { settings: { autoStart: true, startMinimized: true, autoStartSunshine: true }, status: { autoStartRegistered: true } }
+      return { settings: { autoStart: true, startMinimized: true }, status: { autoStartRegistered: true } }
     }
     if (command === 'save_desktop_settings') {
       if (shouldFail) throw new Error('Access denied')

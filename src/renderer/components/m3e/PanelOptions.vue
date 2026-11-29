@@ -62,7 +62,7 @@ onMounted(async () => {
 async function set(key, value) {
   try { await saveDesktopSettings({ ...settings.value, [key]: value }) } catch (e) { notice.value = `${st.value.saveError || st.value.updateError || ''} ${failureReason(e)}`.trim() }
 }
-const startup = computed(() => [['autoStart', st.value.autoStart, st.value.autoStartDesc], ['startMinimized', st.value.startMinimized, st.value.startMinimizedDesc], ['autoStartSunshine', st.value.autoStartSunshine, st.value.autoStartSunshineDesc]])
+const startup = computed(() => [['autoStart', st.value.autoStart, st.value.autoStartDesc], ['startMinimized', st.value.startMinimized, st.value.startMinimizedDesc]])
 const notifications = computed(() => [['notifications', st.value.desktopNotifications, st.value.desktopNotificationsDesc], ['connectionNotify', st.value.connectionNotify, st.value.connectionNotifyDesc], ['updateNotify', st.value.updateNotify, st.value.updateNotifyDesc]])
 const bigScreen = computed(() => [['autoYieldOnLaunch', st.value.autoYield, st.value.autoYieldDesc], ['gamepadCursorEnabled', st.value.gamepadCursor, fillHint(st.value.gamepadCursorDesc, padType.value)], ['oskAutoOpen', st.value.oskAutoOpen, fillHint(st.value.oskAutoOpenDesc, padType.value)], ['navSounds', st.value.navSounds, st.value.navSoundsDesc]])
 

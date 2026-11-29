@@ -26,6 +26,23 @@ test('the native panel-only command has no args and remains separate from hiding
   assert.match(panelQuitTexts('en').description, /Exit only the panel; any active stream will keep running\./)
 })
 
+test('panel startup and exit have no implicit Core start or stop action', () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
+  const desktopSettings = read('../../../src-tauri/src/desktop_settings.rs')
+  const desktopSettingsUi = read('../desktop/composables/useDesktopSettings.js')
+  const command = read('../../../src-tauri/src/commands.rs')
+  const app = read('../../../src-tauri/src/app.rs')
+  assert.doesNotMatch(desktopSettings, /auto_start_sunshine|ensure_sunshine_started_async|ensure_sunshine_started\(/)
+  assert.doesNotMatch(desktopSettingsUi, /autoStartSunshine/)
+  assert.doesNotMatch(read('../components/m3e/PanelOptions.vue'), /autoStartSunshine/)
+  assert.doesNotMatch(read('../desktop/views/SettingsView.vue'), /autoStartSunshine/)
+  const quit = command.match(/pub fn quit_panel_only\([\s\S]*?\n\}/)?.[0]
+  assert.ok(quit)
+  assert.match(quit, /\.exit\(/)
+  assert.doesNotMatch(quit, /sunshine|stop_|restart_|control_sunshine/)
+  assert.doesNotMatch(app.match(/pub fn shutdown_application[\s\S]*?\n\}/)?.[0] || '', /stop_sunshine|control_sunshine_service/)
+})
+
 test('exit text and streaming reassurance are translated in English and Chinese', () => {
   assert.deepEqual(panelQuitTexts('en'), {
     label: 'Quit panel only',

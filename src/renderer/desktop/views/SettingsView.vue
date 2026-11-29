@@ -80,11 +80,6 @@ const startupSettings = computed(() => [
     name: t.value.settings.startMinimized,
     description: t.value.settings.startMinimizedDesc,
   },
-  {
-    key: 'autoStartSunshine',
-    name: t.value.settings.autoStartSunshine,
-    description: t.value.settings.autoStartSunshineDesc,
-  },
 ])
 
 const bigScreenItems = computed(() => [

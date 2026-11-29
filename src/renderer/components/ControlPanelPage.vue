@@ -6,6 +6,21 @@
           <MChoiceItem icon="language" :title="t.sidebar.language" :options="localeOptions" :model-value="localeChoice" data-panel-option="locale" :search-label="zhUi ? '搜索语言' : 'Search languages'" :empty-text="zhUi ? '没有匹配的语言' : 'No matching language'" :close-label="zhUi ? '关闭' : 'Close'" :cancel-label="zhUi ? '取消' : 'Cancel'" @update:model-value="emit('locale-change', $event)" />
         </MGroup>
       </MSection>
+      <MSection :title="t.sidebar.coreTargetTitle">
+        <p class="core-target__intro">{{ t.sidebar.coreTargetDescription }}</p>
+        <MGroup>
+          <MFieldItem v-model="coreHostDraft" icon="dns" :label="t.sidebar.coreTargetHost" :supporting="t.sidebar.coreTargetHostHint" autocomplete="url" />
+          <MFieldItem v-model="corePortDraft" icon="settings_ethernet" type="number" min="1" max="65535" step="1" :label="t.sidebar.coreTargetPort" :supporting="t.sidebar.coreTargetPortHint" />
+        </MGroup>
+        <MGroup>
+          <MItem wrap icon="open_in_browser" :title="t.sidebar.coreTargetOpenTitle" :text="t.sidebar.coreTargetPrivacy">
+            <template #trail>
+              <MChip tone="neutral" icon="lock">HTTPS</MChip>
+              <MButton variant="tonal" icon="open_in_new" :loading="openingCoreTarget" :disabled="openingCoreTarget" @click="openCoreTarget('/')">{{ t.sidebar.coreTargetOpen }}</MButton>
+            </template>
+          </MItem>
+        </MGroup>
+      </MSection>
       <MSection :title="t.sidebar.softwareUpdate">
         <MGroup>
           <MItem icon="system_update_alt" :title="t.sidebar.updateChannel" stack>
@@ -48,7 +63,7 @@
       </MSection>
       <MSection :title="t.sidebar.accountSettings">
         <MGroup>
-          <MItem action icon="key" :title="t.sidebar.accountCredentials" @click="emit('webui-navigate', '/password')" />
+          <MItem action icon="key" :title="t.sidebar.accountCredentials" :text="t.sidebar.coreTargetPrivacy" @click="openCoreTarget('/password')" />
         </MGroup>
       </MSection>
       <MSection :title="t.sidebar.maintenance">
@@ -106,6 +121,7 @@ import { useUpdateCheckTime } from '../composables/useUpdateCheckTime.js'
 import { useUpdateSource } from '../composables/useUpdateSource.js'
 import { desktopSettings, saveDesktopSettings } from '../desktop/composables/useDesktopSettings.js'
 import { MIRRORCHYAN_CDK_URL, UPDATE_SOURCES, cdkView, updateSourceTexts } from 'foundation-ui/update'
+import { DEFAULT_CORE_TARGET, readCoreTarget, writeCoreTarget } from '../composables/coreTarget.js'
 const props = defineProps({
   page: { type: String, required: true },
   tools: { type: Array, default: () => [] },
@@ -131,6 +147,35 @@ const notify = useNotify()
 const clipboardSyncWorking = computed(() => Boolean(desktopSettings.value.clipboardSyncEnabled) && props.clipboardSyncEnabled)
 const clipboardSyncDisabled = computed(() => desktopSettings.value.clipboardSyncEnabled === false)
 const clipboardSyncSettingBusy = ref(false)
+const coreHostDraft = ref(DEFAULT_CORE_TARGET.host)
+const corePortDraft = ref(DEFAULT_CORE_TARGET.port)
+const openingCoreTarget = ref(false)
+onMounted(() => {
+  const target = readCoreTarget(localStorage)
+  coreHostDraft.value = target.host
+  corePortDraft.value = target.port
+})
+const openCoreTarget = async (path = '/') => {
+  if (openingCoreTarget.value) return
+  let url
+  try {
+    url = writeCoreTarget(localStorage, coreHostDraft.value, corePortDraft.value, path).url
+  } catch (error) {
+    const key = error?.message === 'invalid-port' ? 'coreTargetInvalidPort' : error?.message === 'invalid-path' ? 'coreTargetInvalidPath' : 'coreTargetInvalidHost'
+    notify.snack(t.value.sidebar[key])
+    return
+  }
+  openingCoreTarget.value = true
+  try {
+    const opened = await props.actions.openUrl(url)
+    if (!opened) throw new Error('open-failed')
+    notify.snack(t.value.sidebar.coreTargetOpened)
+  } catch {
+    notify.snack(t.value.sidebar.coreTargetOpenFailed)
+  } finally {
+    openingCoreTarget.value = false
+  }
+}
 const setClipboardSyncSetting = async (enabled) => {
   if (clipboardSyncSettingBusy.value) return
   clipboardSyncSettingBusy.value = true
@@ -189,4 +234,13 @@ const checkUpdate = async () => {
   }
 }
 </script>
+
+<style scoped>
+.core-target__intro {
+  max-width: 72ch;
+  margin: 0 0 12px;
+  color: var(--md-sys-color-on-surface-variant);
+  line-height: 1.55;
+}
+</style>
 

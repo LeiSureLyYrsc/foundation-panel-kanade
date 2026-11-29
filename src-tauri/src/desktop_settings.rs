@@ -43,7 +43,6 @@ pub fn try_remove_auto_start_from_args() -> bool {
 pub struct DesktopSettings {
     pub auto_start: bool,
     pub start_minimized: bool,
-    pub auto_start_sunshine: bool,
     pub file_mapping_menu_enabled: bool,
     pub notifications: bool,
     pub connection_notify: bool,
@@ -62,7 +61,6 @@ impl Default for DesktopSettings {
         Self {
             auto_start: true,
             start_minimized: true,
-            auto_start_sunshine: true,
             file_mapping_menu_enabled: true,
             notifications: true,
             connection_notify: true,
@@ -306,11 +304,10 @@ pub fn startup_owner() -> Result<StartupOwner, String> {
     Ok(StartupOwner::Panel)
 }
 
-/// Turn start-up on or off. With the service, this sets its start type
-/// through the shared service back end (Auto, or Manual, which needs
-/// `acknowledge_unreachable_after_reboot`) and leaves the panel settings
-/// alone. Without it, this registers the panel's Run entry and its
-/// "make sure Sunshine runs" option.
+/// Turn on the combined panel/Core sign-in startup setting. With the service,
+/// this sets its start type through the shared service back end (Auto, or
+/// Manual, which needs `acknowledge_unreachable_after_reboot`) and leaves the
+/// panel settings alone. Without the service, this registers the panel's Run entry.
 pub fn set_combined_auto_start_enabled(
     enabled: bool,
     acknowledge_unreachable_after_reboot: bool,
@@ -329,7 +326,6 @@ pub fn set_combined_auto_start_enabled(
     let previous = load_desktop_settings_from_disk();
     let mut settings = previous.clone();
     settings.auto_start = enabled;
-    settings.auto_start_sunshine = enabled;
 
     let _settings_guard = lock_desktop_settings();
     let toolbar_shortcut_enabled = load_desktop_settings_from_disk().toolbar_shortcut_enabled;
@@ -403,10 +399,6 @@ pub async fn save_desktop_settings(
     crate::logger::set_log_level(&settings.log_level);
     apply_dev_mode(&app, settings.dev_mode);
 
-    if settings.auto_start_sunshine {
-        ensure_sunshine_started_async();
-    }
-
     Ok(DesktopSettingsResponse {
         settings,
         status: status(),
@@ -475,9 +467,6 @@ pub fn apply_startup_settings(app: &AppHandle, settings: &DesktopSettings) {
     if let Err(e) = apply_auto_start(settings) {
         log::warn!("Failed to reconcile GUI auto-start registration: {}", e);
     }
-    if settings.auto_start_sunshine {
-        ensure_sunshine_started_async();
-    }
 }
 
 fn apply_dev_mode(_app: &AppHandle, enabled: bool) {
@@ -492,75 +481,6 @@ fn apply_dev_mode(_app: &AppHandle, enabled: bool) {
                 window.open_devtools();
             }
         }
-    }
-}
-
-pub fn ensure_sunshine_started_async() {
-    tauri::async_runtime::spawn(async {
-        if let Err(e) = ensure_sunshine_started().await {
-            log::warn!("Failed to auto-start Sunshine: {}", e);
-        }
-    });
-}
-
-async fn ensure_sunshine_started() -> Result<(), String> {
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-
-        const CREATE_NO_WINDOW: u32 = 0x08000000;
-
-        let already_running = tokio::task::spawn_blocking(|| {
-            std::process::Command::new("powershell")
-                .args([
-                    "-NoProfile",
-                    "-Command",
-                    "if (Get-Process sunshine -ErrorAction SilentlyContinue) { 'true' } else { 'false' }",
-                ])
-                .creation_flags(CREATE_NO_WINDOW)
-                .output()
-        })
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())
-        .map(|output| crate::text_encoding::decode_console_bytes(&output.stdout).contains("true"))?;
-
-        if already_running {
-            return Ok(());
-        }
-
-        let install_dir = crate::sunshine::install_dir();
-        let sunshine_exe = install_dir.join("sunshine.exe");
-        if !sunshine_exe.exists() {
-            return Err(format!(
-                "sunshine.exe not found: {}",
-                sunshine_exe.display()
-            ));
-        }
-
-        if sunshine_service_matches_install(&install_dir)? {
-            std::process::Command::new("powershell")
-                .args([
-                    "-NoProfile",
-                    "-Command",
-                    "Start-Service -Name 'SunshineService'",
-                ])
-                .creation_flags(CREATE_NO_WINDOW)
-                .spawn()
-                .map_err(|e| e.to_string())?;
-        } else {
-            std::process::Command::new(&sunshine_exe)
-                .current_dir(&install_dir)
-                .creation_flags(CREATE_NO_WINDOW)
-                .spawn()
-                .map_err(|e| e.to_string())?;
-        }
-        Ok(())
-    }
-
-    #[cfg(not(target_os = "windows"))]
-    {
-        Ok(())
     }
 }
 

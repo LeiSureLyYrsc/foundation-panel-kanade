@@ -114,7 +114,7 @@ export function useTools() {
    * @param {string} url - 要打开的URL
    */
   const openUrl = async (url) => {
-    await openExternalUrl(url)
+    return await openExternalUrl(url)
   }
 
   /**
