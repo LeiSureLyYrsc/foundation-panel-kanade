@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { ICONS } from 'foundation-ui/icons'
 import { KANADE_ONLINE_MAX_AGE_MS } from '../ctxmenu/kanadeOnlineMode.js'
 import { createPanelOnlineMode } from './panelOnlineMode.js'
 
@@ -63,5 +64,13 @@ test('the panel reader uses the main-window native projection, not a fetch or an
   assert.match(availability, /offlineOverlayFor = \(hostUnusable, route, needsNoHost\)/)
   assert.match(sidebar, /<OnlineModePage v-else-if="entry\.id === ROUTES\.ONLINE_MODE" \/>/)
   assert.match(sidebar, /offlineOverlayFor\(hostUnusable\.value, router\.currentRoute\.value, NEEDS_NO_HOST\)/)
-  assert.match(home, /<MButton variant="tonal" icon="cloud_circle" @click="emit\('open', 'online-mode'\)">/)
+  assert.match(home, /<MButton variant="tonal" icon="public" @click="emit\('open', 'online-mode'\)">/)
+  assert.match(sidebar, /MItem action icon="public" :title="onlineModeText\(locale, 'panel\.title'\)"/)
+  assert.ok(ICONS.public, 'the home and navigation icon is in the packaged SVG icon set')
+  const iconMap = ui.match(/const icons = (\{[^}]+\})/)?.[1]
+  assert.ok(iconMap, 'the online-mode fields use the shared local icon set')
+  const fieldIcons = [...iconMap.matchAll(/:\s*'([a-z0-9_]+)'/g)].map((match) => match[1])
+  for (const name of fieldIcons) assert.ok(ICONS[name], `${name} is included in the packaged SVG icon set`)
+  assert.match(ui, /MItem icon="cloud_off"/)
+  assert.ok(ICONS.cloud_off, 'the unavailable state uses a bundled SVG icon')
 })

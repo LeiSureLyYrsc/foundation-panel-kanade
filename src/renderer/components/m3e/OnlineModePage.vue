@@ -14,7 +14,7 @@
       </MSection>
       <template v-else>
         <MGroup>
-          <MItem icon="wifi_off" :title="text('field.control')" :value="rowText({ id: 'presence', level: state?.presence || 'unavailable' })" />
+          <MItem icon="cloud_off" :title="text('field.control')" :value="rowText({ id: 'presence', level: state?.presence || 'unavailable' })" />
         </MGroup>
         <MFooter>{{ text('note.absence') }}</MFooter>
       </template>
@@ -42,7 +42,7 @@ const updatedAt = ref(0)
 const text = (key) => onlineModeText(locale.value, key)
 const rows = computed(() => kanadeOnlineRows(state.value))
 const rowText = (row) => onlineModeRowText(locale.value, row)
-const icons = { component: 'extension', registration: 'how_to_reg', control: 'cloud_sync', pending: 'mark_email_unread', transport: 'shield', connection: 'vpn_key', pairing: 'devices', streaming: 'cast' }
+const icons = { component: 'extension', registration: 'verified_user', control: 'cloud', pending: 'notifications', transport: 'shield', connection: 'key', pairing: 'devices', streaming: 'cast' }
 const reader = createPanelOnlineMode({
   read: () => invoke('panel_online_mode_state'),
   publish: (next, pending, readComplete) => { state.value = next; busy.value = pending; if (!pending) loaded.value = true; if (readComplete) updatedAt.value = Date.now() },

@@ -104,6 +104,61 @@ pub async fn toggle_dark_mode(_window: tauri::Window) -> Result<bool, String> {
     Ok(true)
 }
 
+/// Exit the GUI panel without sending a shutdown request to Sunshine/Core.
+///
+/// This command is granted only to the bundled main window. The runtime URL
+/// check is an additional guard; remote WebUI frames are denied by the Tauri
+/// capability policy before reaching this command.
+#[tauri::command]
+pub fn quit_panel_only(window: tauri::WebviewWindow) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("Panel-only quit is available only to the main panel window".to_string());
+    }
+
+    let url = window
+        .url()
+        .map_err(|error| format!("Unable to verify the main panel origin: {error}"))?;
+    if !is_trusted_main_panel_origin(window.label(), &url) {
+        return Err("Panel-only quit is unavailable from this origin".to_string());
+    }
+
+    crate::exit_state::begin("panel-only quit");
+    window
+        .app_handle()
+        .exit(crate::gui_agent_exit::GUI_AGENT_DELIBERATE_QUIT_EXIT_CODE);
+    Ok(())
+}
+
+fn is_trusted_main_panel_origin(window_label: &str, url: &Url) -> bool {
+    if window_label != "main" {
+        return false;
+    }
+
+    // App URLs differ by platform: Tauri uses tauri://localhost on macOS and
+    // Linux, and tauri.localhost over HTTP(S) on Windows. The configured Vite
+    // origin is accepted only in development, with its fixed loopback port.
+    let app_origin = url.username().is_empty()
+        && url.password().is_none()
+        && url.port().is_none()
+        && ((url.scheme() == "tauri" && url.host_str() == Some("localhost"))
+            || (url.scheme() == "http" && url.host_str() == Some("tauri.localhost")));
+    if app_origin {
+        return true;
+    }
+
+    #[cfg(debug_assertions)]
+    {
+        return url.scheme() == "http"
+            && matches!(url.host_str(), Some("localhost" | "127.0.0.1"))
+            && url.username().is_empty()
+            && url.password().is_none()
+            && url.port() == Some(8080);
+    }
+
+    #[cfg(not(debug_assertions))]
+    false
+}
+
 /// The pages of the main panel that the big-screen window may ask for with a row "open in the panel". The same names as `PANEL_PAGES` in
 /// renderer/composables/panelParts.js (a test keeps the two lists equal); a name that is not here is refused before any window is touched.
 pub const PANEL_PAGES: &[&str] = &[
@@ -407,7 +462,72 @@ pub async fn capture_screenshot(window: tauri::WebviewWindow) -> Result<Option<S
 
 #[cfg(test)]
 mod tests {
-    use super::{is_allowed_asset_url, scaled_image_dimensions, utf8_prefix};
+    use url::Url;
+
+    use super::{
+        is_allowed_asset_url, is_trusted_main_panel_origin, scaled_image_dimensions, utf8_prefix,
+    };
+
+    #[test]
+    fn panel_only_quit_requires_a_main_window_with_a_local_app_origin() {
+        for trusted in [
+            "tauri://localhost/sunshine-frame.html",
+            "http://tauri.localhost/sunshine-frame.html",
+        ] {
+            assert!(
+                is_trusted_main_panel_origin("main", &Url::parse(trusted).unwrap()),
+                "{trusted}"
+            );
+        }
+
+        for (label, untrusted) in [
+            ("desktop", "tauri://localhost/desktop/index.html"),
+            ("main", "https://example.com/config"),
+            ("main", "http://127.0.0.1:48081/config"),
+            ("main", "https://tauri.localhost/sunshine-frame.html"),
+            ("main", "http://user@tauri.localhost/sunshine-frame.html"),
+        ] {
+            assert!(
+                !is_trusted_main_panel_origin(label, &Url::parse(untrusted).unwrap()),
+                "{label}: {untrusted}"
+            );
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn panel_only_quit_accepts_only_the_configured_loopback_dev_server() {
+        for dev_url in [
+            "http://localhost:8080/sunshine-frame.html",
+            "http://127.0.0.1:8080/sunshine-frame.html",
+        ] {
+            assert!(
+                is_trusted_main_panel_origin("main", &Url::parse(dev_url).unwrap()),
+                "{dev_url}"
+            );
+        }
+        for untrusted in [
+            "http://localhost:8081/sunshine-frame.html",
+            "http://127.0.0.1:8081/sunshine-frame.html",
+            "https://localhost:8080/sunshine-frame.html",
+            "http://192.168.1.10:8080/sunshine-frame.html",
+            "http://user@127.0.0.1:8080/sunshine-frame.html",
+        ] {
+            assert!(
+                !is_trusted_main_panel_origin("main", &Url::parse(untrusted).unwrap()),
+                "{untrusted}"
+            );
+        }
+    }
+
+    #[cfg(not(debug_assertions))]
+    #[test]
+    fn panel_only_quit_does_not_trust_a_dev_server_in_release() {
+        assert!(!is_trusted_main_panel_origin(
+            "main",
+            &Url::parse("http://127.0.0.1:8080/sunshine-frame.html").unwrap()
+        ));
+    }
 
     #[test]
     fn utf8_prefix_stops_at_a_character_boundary() {

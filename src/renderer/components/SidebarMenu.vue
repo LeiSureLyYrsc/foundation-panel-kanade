@@ -9,6 +9,7 @@
       <template #search><div class="panel-caption__search" data-tauri-drag-region><MUnifiedSearch :search="uni" :texts="searchT" :compact="compactSearch || caption.tight.value" :height="38" /></div></template>
       <template #connect><button type="button" class="m-caption-connect" :aria-label="connectT.title" :data-tip="connectT.title" :disabled="hostUnusable" @click="connect.show('pair')"><MIcon name="person_add" /><span>{{ connectT.title }}</span></button></template>
       <template #controls><div class="panel-caption__controls">
+        <button type="button" class="panel-caption__btn panel-caption__btn--quit" :aria-label="quitText.label" :aria-description="quitText.description" :title="quitText.description" :data-tip="quitText.description" @click="quitPanelOnly"><MIcon name="logout" /><span>{{ quitText.label }}</span></button>
         <button type="button" class="panel-caption__btn" :aria-label="t.sidebar.minimize" :data-tip="t.sidebar.minimize" @click="minimizeWindow"><MIcon name="remove" /></button>
         <button type="button" class="panel-caption__btn" :aria-label="isMaximized ? t.sidebar.restore : t.sidebar.maximize" :data-tip="isMaximized ? t.sidebar.restore : t.sidebar.maximize" @click="toggleMaximize"><MIcon :name="isMaximized ? 'filter_none' : 'crop_square'" /></button>
         <button type="button" class="panel-caption__btn panel-caption__btn--close" :aria-label="t.sidebar.hideWindow" :data-tip="t.sidebar.hideWindow" data-panel-hide @click="hidePanel"><MIcon name="close" /></button>
@@ -114,7 +115,8 @@
         <MItem v-if="caption.tier.value >= 4" action icon="notifications" :title="announcementTexts(locale).button" @click="moreGo(() => router.navigate(ROUTES.ANNOUNCEMENTS))" />
         <MItem v-if="caption.tier.value >= 4" action icon="feedback" :title="feedbackTexts(locale).button" @click="moreGo(() => openFeedbackHere({}))" />
         <MItem action icon="search" :title="t.m3e.search" @click="moreGo(() => uni.show())" />
-        <MItem action icon="cloud_circle" :title="onlineModeText(locale, 'panel.title')" :selected="router.currentRoute.value === ROUTES.ONLINE_MODE" @click="moreGo(() => router.navigate(ROUTES.ONLINE_MODE))" />
+        <MItem action icon="public" :title="onlineModeText(locale, 'panel.title')" :selected="router.currentRoute.value === ROUTES.ONLINE_MODE" @click="moreGo(() => router.navigate(ROUTES.ONLINE_MODE))" />
+        <MItem action icon="logout" :title="quitText.label" :text="quitText.description" @click="moreGo(quitPanelOnly)" />
         <MItem action icon="settings" :title="t.m3e.nav.settings" :text="settingsList.lines.value.panel" :tone="notice.dot ? 'warn' : ''" @click="moreGo(() => onRail({ id: 'settings' }))" />
         <MItem v-if="developerMode.enabled.value" action icon="terminal" :title="devmodeTexts(locale).rail" @click="moreGo(() => router.navigate(ROUTES.DEV_HUB))" />
         <MItem action icon="palette" :title="appearanceLabel" :text="settingsList.lines.value['config:appearance']" @click="moreGo(() => router.navigate(ROUTES.SETTINGS_HUB, { section: 'appearance' }))" />
@@ -229,6 +231,7 @@ import { PRODUCT_NAME } from '../config/brand.js'
 import { useDualSenseStatus } from '../composables/useDualSenseStatus.js'
 import { useDualSenseText } from '../composables/useDualSenseText.js'
 import { onlineModeText } from '../ctxmenu/kanadeOnlineMode.js'
+import { flushViewStateBeforeExit, panelQuitTexts } from '../composables/panelQuit.js'
 let rtssRefresh = 0
 const refreshRtssInstall = () => import('@tauri-apps/api/core')
   .then(({ invoke }) => readRtssInstall(invoke))
@@ -237,12 +240,25 @@ const UpdateDialog = defineAsyncComponent(() => import('./UpdateDialog.vue'))
 const props = defineProps({ webuiPath: { type: String, default: '/' } })
 const emit = defineEmits(['route-change', 'webui-navigate'])
 const { t, locale, choice: localeChoice, setChoice: setLocaleChoice, systemLocale } = useI18n()
+const quitText = computed(() => panelQuitTexts(locale.value))
 const {
   isMaximized, isAdmin, showUpdateDialog, updateInfo, currentVersion, skippedVersion, router, themeMode, setTheme,
   openVddSettings, openWelcome, openWebStream, openAiAssistant, openControllers, openRtxHdr, skipVersion,
   includePrerelease, setIncludePrerelease,
 } = useSidebarState()
 const { minimizeWindow, toggleMaximize, closeWindow } = useWindowControls(isMaximized)
+// Keep a real exit distinct from the X: the X still hides into the tray, while
+// this command exits only the panel process and leaves Sunshine/streams alone.
+async function quitPanelOnly() {
+  // The injected flush persists through native IPC and may stall on a broken
+  // webview bridge; cap the wait so the exit action remains dependable.
+  await flushViewStateBeforeExit(() => window.__panelViewState?.flush())
+  try {
+    await invoke('quit_panel_only')
+  } catch {
+    useNotify().snack(quitText.value.failed)
+  }
+}
 // the shared appearance (wallpaper, colour, light/dark); light/dark goes through the panel's own theme switch
 registerModeHandler((mode) => setTheme(mode))
 onMounted(() => { void useAppearance().init() })
@@ -953,6 +969,12 @@ defineExpose({
 .panel-caption__btn:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 9%, transparent); }
 .panel-caption__btn:active { background: color-mix(in srgb, var(--md-sys-color-on-surface) 14%, transparent); }
 .panel-caption__btn--close:hover { background: #c42b1c; color: #fff; } .panel-caption__btn--close:active { background: #b02417; color: #fff; }
+.panel-caption__btn--quit { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; min-width: 46px; padding-inline: 10px; margin: 7px 8px 7px 4px; height: 34px; border: 1px solid color-mix(in srgb, var(--md-sys-color-error) 32%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--md-sys-color-error-container) 72%, transparent); color: var(--md-sys-color-on-error-container); cursor: pointer; font: var(--m-label-medium); white-space: nowrap; }
+.panel-caption__btn--quit:hover { background: var(--md-sys-color-error-container); }
+.panel-caption__btn--quit:active { background: color-mix(in srgb, var(--md-sys-color-error-container) 80%, var(--md-sys-color-error)); }
+.panel-caption__btn--quit .m-icon { width: 18px; height: 18px; }
+.panel-caption__btn--quit:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: -2px; }
+@media (max-width: 700px) { .panel-caption__btn--quit { width: 46px; min-width: 46px; height: 48px; padding: 0; margin: 0; gap: 0; border: 0; border-radius: 0; background: transparent; } .panel-caption__btn--quit:hover { background: color-mix(in srgb, var(--md-sys-color-error-container) 70%, transparent); } .panel-caption__btn--quit span { display: none; } .panel-caption__btn--quit .m-icon { width: 18px; height: 18px; } }
 .panel-caption__btn:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: -2px; }
 /* touch: the three window buttons are a finger wide (48 px, see foundation-ui css/touch.css) */
 @media (pointer: coarse) { .panel-caption__btn { width: 48px; } }

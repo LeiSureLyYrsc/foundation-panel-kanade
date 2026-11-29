@@ -91,13 +91,22 @@ mod tests {
         );
     }
 
-    /// Every quit and restart path marks the exit: the tray quit, the update handoff, the elevated restart,
-    /// the webview restart, and the run-event arms every `AppHandle::exit` falls through. A path that
+    /// Every quit and restart path marks the exit: the tray quit, the panel-only quit, the update handoff,
+    /// the elevated restart, the webview restart, and the run-event arms every `AppHandle::exit` falls through. A path that
     /// loses its marker fails here, so an exit-time failure cannot be reported as a crash again unnoticed.
     #[test]
     fn every_quit_and_restart_path_marks_the_exit() {
+        let command = include_str!("commands.rs");
+        let normalized_command = command.split_whitespace().collect::<String>();
+        assert!(
+            normalized_command.contains(
+                "window.app_handle().exit(crate::gui_agent_exit::GUI_AGENT_DELIBERATE_QUIT_EXIT_CODE)"
+            ),
+            "panel-only quit must use the supervisor's deliberate-quit exit code"
+        );
         for (file, source) in [
             ("main.rs", include_str!("main.rs")),
+            ("commands.rs", include_str!("commands.rs")),
             ("tray/actions.rs", include_str!("tray/actions.rs")),
             ("update.rs", include_str!("update.rs")),
             ("utils.rs", include_str!("utils.rs")),

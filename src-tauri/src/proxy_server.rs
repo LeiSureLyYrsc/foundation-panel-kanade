@@ -2314,12 +2314,18 @@ mod tests {
             "launch_game",
             "install_update",
             "capture_screenshot",
+            "quit_panel_only",
             "restart_as_admin",
         ] {
             assert!(invoke(&main, origin, denied).is_err(), "{denied}");
         }
         assert!(invoke(&desktop, origin, "get_vdd_status").is_err());
         assert!(invoke(&main, "http://tauri.localhost/", "get_vdd_status").is_ok());
+        // The panel-only quit is granted to the bundled main app origin, not
+        // to the remote Sunshine frame even when it shares the main webview.
+        assert!(invoke(&main, "http://tauri.localhost/", "quit_panel_only").is_ok());
+        assert!(invoke(&main, origin, "quit_panel_only").is_err());
+        assert!(invoke(&desktop, "http://tauri.localhost/", "quit_panel_only").is_err());
     }
 
     use super::*;

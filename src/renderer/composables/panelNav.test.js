@@ -41,7 +41,7 @@ test("the bottom bar of a narrow window has five destinations with full labels a
   const menu = fs.readFileSync(new URL('../components/SidebarMenu.vue', import.meta.url), 'utf8')
   assert.equal(onlineModeText('zh', 'panel.title'), '在线模式')
   assert.equal(onlineModeText('en', 'panel.title'), 'Online mode')
-  assert.match(menu, /MItem action icon="cloud_circle" :title="onlineModeText\(locale, 'panel\.title'\)" :selected="router\.currentRoute\.value === ROUTES\.ONLINE_MODE" @click="moreGo\(\(\) => router\.navigate\(ROUTES\.ONLINE_MODE\)\)"/)
+  assert.match(menu, /MItem action icon="public" :title="onlineModeText\(locale, 'panel\.title'\)" :selected="router\.currentRoute\.value === ROUTES\.ONLINE_MODE" @click="moreGo\(\(\) => router\.navigate\(ROUTES\.ONLINE_MODE\)\)"/)
 })
 
 test('网络概览 is a page of the 系统 list, two steps from the rail, and opens 串流设置 › 网络 for a fix', () => {

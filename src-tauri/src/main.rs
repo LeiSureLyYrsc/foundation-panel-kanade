@@ -250,6 +250,7 @@ fn main() {
     };
     let invoke_handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
             commands::toggle_dark_mode,
+            commands::quit_panel_only,
             commands::crash_recovered_ask,
             commands::crash_recovered_answered,
             toolbar::handle_toolbar_menu_action,

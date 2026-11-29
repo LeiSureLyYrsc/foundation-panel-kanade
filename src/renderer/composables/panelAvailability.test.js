@@ -1,6 +1,7 @@
 import './_testing/foundationUi.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { ICONS } from 'foundation-ui/icons'
 
 const [{ offlineOverlayFor }, { ROUTES }, { BAR_GROUP_OF, barCurrent, railItems }, { onlineModeText }, { zh }, { en }] = await Promise.all([
   import('./panelAvailability.js'), import('./useRouter.js'), import('./panelNav.js'), import('../ctxmenu/kanadeOnlineMode.js'), import('../desktop/i18n/zh.js'), import('../desktop/i18n/en.js'),
@@ -10,7 +11,8 @@ test('online mode is a first-level destination immediately after overview, and u
   const items = railItems(zh, {}, 'zh')
   assert.deepEqual(items.map(({ id }) => id).slice(0, 3), ['overview', 'online-mode', 'stream'])
   assert.equal(items[1].label, '在线模式')
-  assert.equal(items[1].icon, 'cloud_circle')
+  assert.equal(items[1].icon, 'public')
+  assert.ok(ICONS[items[1].icon], 'the online-mode rail icon is bundled locally')
   assert.equal(ROUTES.ONLINE_MODE, 'online-mode')
 })
 

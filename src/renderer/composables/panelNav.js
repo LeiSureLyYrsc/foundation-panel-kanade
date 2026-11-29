@@ -7,7 +7,7 @@ import { onlineModeText } from '../ctxmenu/kanadeOnlineMode.js'
  */
 export function railItems(t, labels = {}, locale = 'en') {
   const n = t.m3e.nav
-  const icons = { overview: 'home', 'online-mode': 'cloud_circle', stream: 'cast_connected', config: 'tune', input: 'sports_esports', audio: 'volume_up', display: 'desktop_windows', system: 'build', assistant: 'smart_toy', settings: 'settings', help: 'help', developer: 'terminal' }
+  const icons = { overview: 'home', 'online-mode': 'public', stream: 'cast_connected', config: 'tune', input: 'sports_esports', audio: 'volume_up', display: 'desktop_windows', system: 'build', assistant: 'smart_toy', settings: 'settings', help: 'help', developer: 'terminal' }
   return RAILS.map((id) => ({ id, icon: icons[id], label: labels[id] ?? (id === 'online-mode' ? onlineModeText(locale, 'panel.title') : n[id]) }))
 }
 

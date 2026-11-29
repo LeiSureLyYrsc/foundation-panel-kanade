@@ -309,7 +309,7 @@ const supportSections = computed(() => [
 <template>
   <MPage :title="t.m3e.nav.overview" wide full>
     <template #actions>
-      <MButton variant="tonal" icon="cloud_circle" @click="emit('open', 'online-mode')">{{ onlineModeText(locale, 'panel.title') }}</MButton>
+      <MButton variant="tonal" icon="public" @click="emit('open', 'online-mode')">{{ onlineModeText(locale, 'panel.title') }}</MButton>
       <MButton v-if="edit" variant="tonal" icon="check" @click="edit = false">{{ h.done }}</MButton>
       <MIconButton v-else icon="edit" data-coach="home-edit" :label="h.edit" @click="edit = true" />
     </template>
