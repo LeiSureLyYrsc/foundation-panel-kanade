@@ -108,7 +108,6 @@ mod tests {
             ("main.rs", include_str!("main.rs")),
             ("commands.rs", include_str!("commands.rs")),
             ("tray/actions.rs", include_str!("tray/actions.rs")),
-            ("update.rs", include_str!("update.rs")),
             ("utils.rs", include_str!("utils.rs")),
             ("windows.rs", include_str!("windows.rs")),
         ] {

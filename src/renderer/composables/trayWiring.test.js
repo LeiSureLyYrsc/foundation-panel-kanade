@@ -2,12 +2,20 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { installTrayTheme } from './trayTheme.js'
 import { trayTransport } from './menuPopupTransport.js'
-import { trayStartPageCompat } from '../ctxmenu/trayStartPageCompat.js'
-import { SLIDER_KEYS, TILE_IDS, TRAY_DENSITIES, TRAY_ITEM_IDS, VARIANTS, modelIds, normalizeLayout, openingDensity, tileItemIds } from 'foundation-ui/tray/trayModel.js'
-import { TRAY_PREFS_DEFAULT } from 'foundation-ui/tray/trayPrefs.js'
+import { trayStartPageCompat, trayWithoutSelfUpdates } from '../ctxmenu/trayStartPageCompat.js'
+
+const foundationUi = process.env.FOUNDATION_UI_DIR || resolve(dirname(fileURLToPath(import.meta.resolve('foundation-ui'))), '..')
+const modelFile = resolve(foundationUi, 'src/tray/trayModel.js')
+const noUpdater = trayWithoutSelfUpdates(foundationUi)
+const modelSource = readFileSync(modelFile, 'utf8')
+const loadModel = (source) => import(`data:text/javascript;base64,${Buffer.from(source.replace(/from '(\.[^']+)'/g,
+  (_, relative) => `from '${pathToFileURL(resolve(dirname(modelFile), relative)).href}'`)).toString('base64')}`)
+const original = await loadModel(modelSource)
+const { SLIDER_KEYS, TILE_IDS, TRAY_DENSITIES, TRAY_ITEM_IDS, VARIANTS, modelIds, normalizeLayout, openingDensity, tileItemIds } = await loadModel(noUpdater.transform(modelSource, modelFile).code)
+const { TRAY_PREFS_DEFAULT } = await import(pathToFileURL(resolve(foundationUi, 'src/tray/trayPrefs.js')).href)
 
 // The tray menus in the menu window (docs/tray-menu.md, src-tauri/src/tray/popup_input.rs): the ids, the commands and events both sides name, the settings page, the theme the menus open with.
 const read = (p) => readFileSync(new URL(`../../../${p}`, import.meta.url), 'utf8')
@@ -19,10 +27,17 @@ const mainRs = read('src-tauri/src/main.rs')
 const trayRs = read('src-tauri/src/tray.rs')
 
 const menuIds = [...menuRs.matchAll(/(?:MenuItem|CheckMenuItem)::with_id\(\s*app,\s*"([a-z_0-9]+)"/g)].map((m) => m[1])
-const rustIds = [...inputRs.slice(inputRs.indexOf('ITEM_IDS: [&str; 46]')).matchAll(/"([a-z_0-9]+)"/g)].map((m) => m[1]).slice(0, 46)
+const rustList = (source, name) => {
+  const [, count, body] = source.match(new RegExp(`\\b${name}: \\[&str; (\\d+)\\] = \\[([\\s\\S]*?)\\];`))
+  const ids = [...body.matchAll(/"([a-z_0-9]+)"/g)].map((m) => m[1])
+  assert.equal(ids.length, Number(count), `${name} Rust array size`)
+  return ids
+}
+const rustIds = rustList(inputRs, 'ITEM_IDS')
 
-test('the 46 item ids are the same in menu.rs, the popup\'s list in Rust, the handler arms and the menus\' model', () => {
-  assert.equal(rustIds.length, 46)
+test('the same 45 non-updater IDs remain in the native menu, popup, handler and transformed model', () => {
+  assert.equal(rustIds.length, 45)
+  assert.deepEqual(TRAY_ITEM_IDS, original.TRAY_ITEM_IDS.filter((id) => id !== 'check_update'))
   // The containers are submenus; the item IDs themselves must match.
   assert.deepEqual([...new Set(menuIds)].sort(), [...rustIds].sort())
   assert.deepEqual([...TRAY_ITEM_IDS].sort(), [...rustIds].sort())
@@ -32,10 +47,21 @@ test('the 46 item ids are the same in menu.rs, the popup\'s list in Rust, the ha
 for (const [name, model] of Object.entries(VARIANTS)) {
   test(`${name}: every id of the native menu can be reached in the menu, and the ids it sends are accepted by the host`, () => {
     const reached = modelIds(model)
+    assert.deepEqual([...reached.keys()].sort(), [...original.modelIds(original.VARIANTS[name]).keys()].filter((id) => id !== 'check_update').sort())
     for (const id of rustIds) assert.ok(reached.has(id), `${name} cannot reach ${id}`)
     for (const id of reached.keys()) assert.ok(rustIds.includes(id), `${name} sends ${id}, which the host does not accept`)
   })
 }
+
+test('the compiled tray card has no update button and keeps neighboring actions', () => {
+  const file = resolve(foundationUi, 'src/vue/MTrayRow.vue')
+  const source = readFileSync(file, 'utf8')
+  const compiled = noUpdater.transform(source, file).code
+  assert.match(read('vite.config.js'), /trayWithoutSelfUpdates\(foundationUi\)/)
+  assert.doesNotMatch(compiled, /m-tray__update|act\('check_update'\)/)
+  const clickActions = (text) => [...text.matchAll(/@click="act\('([^']+)'\)"/g)].map((m) => m[1])
+  assert.deepEqual(clickActions(compiled), clickActions(source).filter((id) => id !== 'check_update'))
+})
 
 test('an item chosen in a menu runs through handle_tray_menu_event, after the window closed it; unknown ids are refused', () => {
   assert.match(inputRs, /handle_tray_menu_event\(app, id\)/)
@@ -64,7 +90,6 @@ test('the menu window page shows both menus; the tray page does not tell the hos
 })
 
 test('the locked popup compiles the start-page slot into both measured menu layouts', () => {
-  const foundationUi = resolve(dirname(fileURLToPath(import.meta.resolve('foundation-ui'))), '..')
   const compat = trayStartPageCompat(foundationUi)
   const transform = (relative) => {
     const file = resolve(foundationUi, relative)
@@ -134,9 +159,11 @@ test('the sliders: tray_popup_set is registered, its answer reaches the page (a 
 test('the quick panel\'s layout: the host keeps it apart from the click settings, accepts exactly the ids the menu knows, and sends it with the state', async () => {
   const rust = read('src-tauri/src/tray_prefs.rs')
   // the id lists of Rust and of foundation-ui are one list
-  const rustList = (name) => [...rust.slice(rust.indexOf(name)).split('];')[0].matchAll(/"([a-z_0-9]+)"/g)].map((m) => m[1])
-  assert.deepEqual(rustList('pub const TILE_IDS'), [...TILE_IDS]); assert.deepEqual(rustList('pub const SLIDER_KEYS'), [...SLIDER_KEYS])
-  assert.ok(rust.includes('pub const TILE_IDS: [&str; 17]') && TILE_IDS.length === 17)
+  assert.deepEqual(rustList(rust, 'TILE_IDS'), [...TILE_IDS]); assert.deepEqual(rustList(rust, 'SLIDER_KEYS'), [...SLIDER_KEYS])
+  assert.deepEqual(TILE_IDS, original.TILE_IDS.filter((id) => id !== 'check_update'))
+  assert.equal(TILE_IDS.length, 16)
+  assert.deepEqual(normalizeLayout({ tiles: ['check_update', 'open_desktop'] }).tiles, ['open_desktop'])
+  assert.ok(!normalizeLayout({ tiles: null }).tiles.includes('check_update'))
   // every tile is an item the handler runs (nothing invented)
   for (const id of TILE_IDS) for (const act of tileItemIds(id)) assert.ok(actionsRs.includes(`"${act}" =>`), `tile ${id}: no handler arm for ${act}`)
   // commands: registered, and the transport sends the record by name

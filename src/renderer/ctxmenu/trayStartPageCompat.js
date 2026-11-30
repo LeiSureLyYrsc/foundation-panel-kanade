@@ -90,7 +90,11 @@ export function trayWithoutSelfUpdates(foundationUi) {
       let output = replaceOnce(source.replaceAll('\r\n', '\n'), "  ...(withUpdate ? [item('check_update'), divider] : []),\n", '')
       output = replaceOnce(output, ", item('check_update', { badge: 'update' })", '')
       output = replaceOnce(output, "'auto_start', 'check_update'])", "'auto_start'])")
-      output = output.replace(/'check_update', /g, '')
+      output = replaceOnce(output, "  'check_update', 'about'", "  'about'")
+      output = replaceOnce(output, "'about', 'check_update', { group: 'project' }", "'about', { group: 'project' }")
+      output = replaceOnce(output, "'tray_notification_action', 'check_update', 'vdd_settings'", "'tray_notification_action', 'vdd_settings'")
+      output = replaceOnce(output, "  check_update: { kind: 'update' },\n", '')
+      output = replaceOnce(output, "  if (id === 'check_update') return !!state.update\n", '')
       return { code: output, map: null }
     },
   }

@@ -48,7 +48,7 @@ test('the panel shell starts it once, tells it the page, and the host is the sin
   assert.match(shell, /createPanelTelemetry\(/)
   assert.match(shell, /panelTelemetry\.start\(/)
   assert.match(shell, /panelTelemetry\.page\(/)
-  assert.match(shell, /SOURCE_KEY/)
+  assert.doesNotMatch(shell, /SOURCE_KEY|get_update_source_used|get_update_source_miss/)
   assert.doesNotMatch(shell, /firebase|google-analytics|gtag/i)
 })
 

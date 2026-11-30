@@ -20,7 +20,7 @@ test('the packaged Panel has no updater CLI, capability, check scheduler or fram
 test('the tray and desktop expose no self-update actions; installed-version reads remain', () => {
   for (const path of ['src-tauri/src/tray/actions.rs', 'src-tauri/src/tray/menu.rs', 'src-tauri/src/tray/popup_input.rs',
     'src/renderer/components/SidebarMenu.vue', 'src/renderer/desktop/DesktopApp.vue', 'src/renderer/desktop/views/SettingsView.vue']) {
-    assert.doesNotMatch(read(path), /check_update|checkForUpdates|check-update|update-available|updateNotify|UpdateDialog/, path)
+    assert.doesNotMatch(read(path).split('#[cfg(test)]')[0], /check_update|checkForUpdates|check-update|update-available|updateNotify|UpdateDialog/, path)
   }
   assert.match(read('src/renderer/composables/useSidebarState.js'), /get_sunshine_version/)
   assert.match(read('src/renderer/components/m3e/AboutPage.vue'), /getBuildInfo/)

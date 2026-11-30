@@ -28,7 +28,7 @@ const FAILURES_BEFORE_NATIVE: u32 = 2;
 const WINDOW_WAIT: Duration = Duration::from_millis(12_000);
 
 /// Every item id of the native menu (menu.rs) except the containers: what the three menus can send back, and all that `tray_popup_act` accepts.
-pub(super) const ITEM_IDS: [&str; 46] = [
+pub(super) const ITEM_IDS: [&str; 45] = [
     "tray_status", "recover_service", "tray_notification_action", "open_main_panel", "connect_device", "download_client", "open_desktop", "auto_start", "open_sunshine", "vdd_settings", "vdd_create",
     "vdd_close", "vdd_toggle_keep_enabled", "vdd_toggle_headless_create", "reset_display", "show_toolbar", "host_performance", "rtss_control", "web_stream", "log_console", "debug_page", "lang_zh",
     "lang_en", "lang_ja", "prevent_sleep", "restart_user_mode", "import_config", "export_config", "reset_config", "clear_cache", "about", "feedback", "star_project", "visit_project_sunshine",
@@ -992,7 +992,8 @@ mod tests {
 
     #[test]
     fn the_item_ids_are_the_ids_menu_rs_builds() {
-        assert_eq!(ITEM_IDS.len(), 46);
+        assert_eq!(ITEM_IDS.len(), 45);
+        assert!(!ITEM_IDS.contains(&"check_update"));
         for id in ITEM_IDS {
             assert!(MENU.contains(&format!("\"{id}\"")), "menu.rs has no '{id}'");
         }
@@ -1036,7 +1037,8 @@ mod tests {
         // the 缩放 submenu has only the steps the display allows now, read with the ticks
         assert!(MENU.contains("range.options") && !MENU.contains("NATIVE_DPI_STEPS"));
         // the slider written by the menus and by the native steps is one function
-        assert!(include_str!("popup_input.rs").contains("write_slider(key, value).await?"));
+        assert!(include_str!("popup_input.rs").contains("write_slider(key, value, Some(shown)).await"));
+        assert!(include_str!("popup_input.rs").contains("write_slider(key, &json!(value), None).await"));
     }
 
     #[test]
