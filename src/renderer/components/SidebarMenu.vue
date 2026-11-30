@@ -3,9 +3,9 @@
     <!-- slim caption bar over the whole window: draggable, the window controls at the end; the pages start below it -->
     <MCaption bem="panel-caption" more bar-more :more-label="t.m3e.nav.moreTitle" data-tauri-drag-region="deep" @pointerdown="onTouchWindowDragStart" @more="moreOpen = true">
       <template v-if="backButton" #back><MCaptionBack :page="backPage" :locale="locale" @back="jumps.back()" /></template>
-      <template #version><MCaptionVersion :version="currentVersion" :build="buildInfo" :os="osName()" :locale="locale" :update="notice.version" @copied="onVersionCopied" @open-update="openUpdates" /></template>
+      <template #version><MCaptionVersion :version="currentVersion" :build="buildInfo" :os="osName()" :locale="locale" @copied="onVersionCopied" /></template>
       <template #brand><MBrand class="panel-caption__brand" :name="PRODUCT_NAME" :size="20" data-tauri-drag-region /></template>
-      <template #announcements><UpdateDownloadChip @open="showUpdateDialog = true" /><MStatusBell :locale="locale" /><MFeedbackButton :locale="locale" /><MAnnouncementButton :unread="announcements.unread.value" :locale="locale" @open="router.navigate(ROUTES.ANNOUNCEMENTS)" /></template>
+      <template #announcements><MStatusBell :locale="locale" /><MFeedbackButton :locale="locale" /><MAnnouncementButton :unread="announcements.unread.value" :locale="locale" @open="router.navigate(ROUTES.ANNOUNCEMENTS)" /></template>
       <template #search><div class="panel-caption__search" data-tauri-drag-region><MUnifiedSearch :search="uni" :texts="searchT" :compact="compactSearch || caption.tight.value" :height="38" /></div></template>
       <template #connect><button type="button" class="m-caption-connect" :aria-label="connectT.title" :data-tip="connectT.title" :disabled="hostUnusable" @click="connect.show('pair')"><MIcon name="person_add" /><span>{{ connectT.title }}</span></button></template>
       <template #controls><div class="panel-caption__controls">
@@ -18,7 +18,7 @@
     <div class="panel-body">
     <MScene :nav="nav" :caption-height="48" :jumps="jumps" :chip="backChip" :rail-items="rail" :bar-items="bar" :bar-current="barCur" :texts="sceneTexts" :brand-name="PRODUCT_NAME" :overlay="isWebPage || offlineShown" :status="offlineShown" storage-key="foundation-ui.panel.list" @rail="onRail">
       <template #back-chip><MBackChip :page="backPage" :locale="locale" @back="jumps.back()" /></template>
-      <template #rail-foot><MIconButton icon="palette" :label="appearanceLabel" :current="nav.rail.value === 'appearance'" @click="router.navigate(ROUTES.CFG_APPEARANCE)" /><MIconButton icon="info" :label="aboutTexts(locale).title" :current="router.currentRoute.value === ROUTES.ABOUT" :badge="notice.dot ? 'dot' : ''" @click="router.navigate(ROUTES.ABOUT, undefined, { root: true })" /><MSponsorButton :label="t.m3e.home.sponsor" :title="t.m3e.home.sponsorTitle" :sections="sponsorSections" :close-label="t.m3e.home.done" @open="(it) => actions_openExternal(it.url)" /></template>
+      <template #rail-foot><MIconButton icon="palette" :label="appearanceLabel" :current="nav.rail.value === 'appearance'" @click="router.navigate(ROUTES.CFG_APPEARANCE)" /><MIconButton icon="info" :label="aboutTexts(locale).title" :current="router.currentRoute.value === ROUTES.ABOUT" @click="router.navigate(ROUTES.ABOUT, undefined, { root: true })" /><MSponsorButton :label="t.m3e.home.sponsor" :title="t.m3e.home.sponsorTitle" :sections="sponsorSections" :close-label="t.m3e.home.done" @open="(it) => actions_openExternal(it.url)" /></template>
       <template #list="{ entry, scene }">
         <MNavList
           :groups="listGroups(entry.rail)"
@@ -33,7 +33,7 @@
       <template #detail="{ entry }">
         <!-- while the host cannot be used the status page (the overlay) is the whole content area; a page that needs the host is not drawn under it -->
         <template v-if="offlineShown && !isWebPage" />
-        <PanelHome v-else-if="entry.id === ROUTES.HOME" :runtime="runtime" :update-available="updateAvailable(updateInfo)" @open="openDestination" @webui-navigate="openWebUi" />
+        <PanelHome v-else-if="entry.id === ROUTES.HOME" :runtime="runtime" @open="openDestination" @webui-navigate="openWebUi" />
         <Welcome v-else-if="entry.id === ROUTES.WELCOME" :key="guideRun" @close="closeWelcome" @open-privacy="closeWelcome(); router.navigate(ROUTES.ABOUT)" @webui-navigate="openWebUi" @open-doctor="openDoctor" />
         <WebStreamSettings v-else-if="entry.id === ROUTES.WEB_STREAM" @close="goHome" />
         <VddSettings v-else-if="entry.id === ROUTES.VDD_SETTINGS" @close="back" @webui-navigate="openWebUi" />
@@ -66,7 +66,7 @@
         <MAnnouncementPage v-else-if="entry.id === ROUTES.ANNOUNCEMENTS" :items="announcements.list.value" :locale="locale" :acked-at="ackedAt" :open-id="entry.params?.id || ''" :on-refresh="() => announcements.refresh(true)" @dismiss="announcements.dismiss" @read="announcements.read" @open-url="actions_openExternal" @back="back" />
         <DevHub v-else-if="entry.id === ROUTES.DEV_HUB" :locale="locale" :pages="devHubPages" @open="(p) => openRoute(p.route)" />
         <DeveloperPages v-else-if="DEV_PAGES.includes(entry.id)" :key="entry.id" :page="entry.id" :locale="locale" :version="currentVersion" :consent="telemetry.consent.value" :consent-ready="telemetry.loaded.value" :error-context="errorContext" :simulate-host="simulateHost" @disabled="leaveDeveloper" @notify="(text) => useNotify().snack(text)" />
-        <AboutPage v-else-if="entry.id === ROUTES.ABOUT" :preview-loader="() => panelTelemetry.preview()" :current-version="currentVersion" :update-info="updateInfo" :locale="locale" :check="handleCheckForUpdates" :on-refresh="() => announcements.refresh(true)" :consent="telemetry.consent.value" @consent="telemetry.answer" :errors="telemetry.errors.value" @errors="telemetry.setErrors" support-link @open-update-source="router.navigate(ROUTES.PANEL_SETTINGS)" :include-prerelease="includePrerelease" @channel-change="setIncludePrerelease" @open-update="showUpdateDialog = true" @open="actions_openExternal" @open-developer="router.navigate(ROUTES.DEVELOPER)" />
+        <AboutPage v-else-if="entry.id === ROUTES.ABOUT" :preview-loader="() => panelTelemetry.preview()" :current-version="currentVersion" :locale="locale" :consent="telemetry.consent.value" @consent="telemetry.answer" :errors="telemetry.errors.value" @errors="telemetry.setErrors" @open="actions_openExternal" @open-developer="router.navigate(ROUTES.DEVELOPER)" />
         <OnlineModePage v-else-if="entry.id === ROUTES.ONLINE_MODE" />
         <ControlPanelPage
           v-else-if="entry.id === ROUTES.PANEL_SETTINGS || entry.id === ROUTES.HELP"
@@ -74,7 +74,6 @@
           :tools="toolsMenuItems"
           :theme-mode="themeMode"
           :locale="locale" :locale-choice="localeChoice" :system-locale="systemLocale"
-          :include-prerelease="includePrerelease"
           :current-version="currentVersion"
           :clipboard-sync-enabled="clipboardSyncEnabled"
           :clipboard-sync-state="clipboardSyncStateWord"
@@ -82,14 +81,10 @@
           :actions="toolsCtx"
           @theme-change="setTheme"
           @locale-change="setLocaleChoice"
-          @channel-change="setIncludePrerelease"
           @webui-navigate="openWebUi"
           @open-guide="openWelcome"
           @open-remote="remoteOpen = true"
           @open-about="router.navigate(ROUTES.ABOUT)"
-          :update="helpUpdate"
-          @check-update="checkFromTile"
-          @open-update="openUpdateFromTile"
           @open-doctor="openDoctor"
         />
       </template>
@@ -108,7 +103,7 @@
     <MErrorHost :locale="locale" report-sheet :can-go-back="nav.canPop.value" :host-online="hostConn.state.status === 'online'" :restart="() => hostConn.restart('service')" :doctor="openDoctor" :open-url="actions_openExternal" @back="errorBack" />
     <!-- 更多 of the bottom bar: what the bar has no room for -->
     <MSheet v-model="moreOpen" :title="t.m3e.nav.moreTitle" side="end" :close-label="t.m3e.home.done">
-      <div class="panel-more-version"><MBrand :name="PRODUCT_NAME" :size="20" /><MCaptionVersion :version="currentVersion" :build="buildInfo" :os="osName()" :locale="locale" :update="notice.version" @copied="onVersionCopied" @open-update="moreGo(openUpdates)" /></div>
+      <div class="panel-more-version"><MBrand :name="PRODUCT_NAME" :size="20" /><MCaptionVersion :version="currentVersion" :build="buildInfo" :os="osName()" :locale="locale" @copied="onVersionCopied" /></div>
       <MGroup>
         <!-- what the caption bar has no room for (its tier, MCaption): in the order it has there -->
         <MItem v-if="caption.tier.value >= 5" action icon="person_add" :title="connectT.title" :disabled="hostUnusable" @click="moreGo(() => connect.show('pair'))" />
@@ -117,10 +112,10 @@
         <MItem action icon="search" :title="t.m3e.search" @click="moreGo(() => uni.show())" />
         <MItem action icon="public" :title="onlineModeText(locale, 'panel.title')" :selected="router.currentRoute.value === ROUTES.ONLINE_MODE" @click="moreGo(() => router.navigate(ROUTES.ONLINE_MODE))" />
         <MItem action icon="logout" :title="quitText.label" :text="quitText.description" @click="moreGo(quitPanelOnly)" />
-        <MItem action icon="settings" :title="t.m3e.nav.settings" :text="settingsList.lines.value.panel" :tone="notice.dot ? 'warn' : ''" @click="moreGo(() => onRail({ id: 'settings' }))" />
+        <MItem action icon="settings" :title="t.m3e.nav.settings" :text="settingsList.lines.value.panel" @click="moreGo(() => onRail({ id: 'settings' }))" />
         <MItem v-if="developerMode.enabled.value" action icon="terminal" :title="devmodeTexts(locale).rail" @click="moreGo(() => router.navigate(ROUTES.DEV_HUB))" />
         <MItem action icon="palette" :title="appearanceLabel" :text="settingsList.lines.value['config:appearance']" @click="moreGo(() => router.navigate(ROUTES.SETTINGS_HUB, { section: 'appearance' }))" />
-        <MItem action icon="info" :title="aboutTexts(locale).title" :text="aboutLine(currentVersion, helpUpdate, helpTileTexts(locale))" @click="moreGo(() => router.navigate(ROUTES.ABOUT, undefined, { root: true }))" />
+        <MItem action icon="info" :title="aboutTexts(locale).title" :text="currentVersion" @click="moreGo(() => router.navigate(ROUTES.ABOUT, undefined, { root: true }))" />
         <MItem action icon="help" :title="t.m3e.nav.help" :text="settingsList.lines.value.help" @click="moreGo(() => onRail({ id: 'help' }))" />
         <MItem action icon="favorite" :title="t.m3e.home.sponsor" @click="moreGo(() => { sponsorOpen = true })" />
       </MGroup>
@@ -134,14 +129,6 @@
     <PanelPending :locale="locale" @go="onPendingGo" />
     <PanelBusyLayer />
     <MSupportSheet v-model="sponsorOpen" :title="t.m3e.home.sponsorTitle" :sections="sponsorSections" :close-label="t.m3e.home.done" @open="(it) => actions_openExternal(it.url)" />
-    <UpdateDialog
-      v-if="showUpdateDialog"
-      v-model="showUpdateDialog"
-      :update-info="updateInfo"
-      :current-version="currentVersion"
-      @close="showUpdateDialog = false"
-      @skip-version="skipVersion"
-    />
   </div>
 </template>
 
@@ -159,8 +146,6 @@ import { installSearchShortcut } from '../composables/searchShortcut.js'
 import { installTrayTheme } from '../composables/trayTheme.js'
 import { announcementTexts, feedbackTexts, MFeedbackButton, openFeedbackHere, askDevReport, devReport, DevSimChip, MContextProvider, contextTexts, pinSpecForPage, pinTexts, useTelemetryConsent, MErrorHost, installErrorHandlers, setErrorContext, startAutoReport, reportHostStop, reportHostHung, dismissHostHung, useNotify, useSystemNotices, useFeedbackReplies, MStatusBell, connectTexts, guideTexts, filterHash, MConnectDialog, MPairPrompt, pinToHome, unpinFromHome, isPinnedOnHome, createPairingPending, MSnackbar, useConnectDialog, MAnnouncementButton, MAnnouncementPage, MAnnouncementPopup, ackedAt, useAnnouncements, MCaption, MCoachMarks, MRemoteWindow, MUnifiedSearch, useUnifiedSearch, searchTexts, actionDocs, settingDocs, clientDocs, appDocs, tileDocs, addTileToHome, MHostOffline, useHostConnection, MSheet, MGroup, MItem, MSupportSheet, MBrand, MScene, MNavList, resetTexts, MCaptionVersion, MCaptionBack, MBackChip, useCaptionRoom, createJumpHistory, useBackVariant, showsButton, showsChip, captionTexts, MIconButton, MIcon, MContextMenu, aboutTexts, statusTexts, diagnosticsTexts, doctorTexts, useAnnouncementBadge, useSettingsList, useAppearance, registerModeHandler, MSponsorButton, scopeRecent, hostRecentKey, useErrors, useDeveloperMode, useDialogs, DevReportHost, DevHub, devmodeTexts, useDevActivity } from 'foundation-ui/vue'
 import { developerOverlays, developerTexts, DEFAULT_FLAGS } from 'foundation-ui/developer'
-import { SOURCE_KEY, afterCheck, afterOpened, noticeView, readNotice, writeNotice } from 'foundation-ui/update'
-import { updateTile, noticeAfterTile, helpTileTexts, aboutLine } from 'foundation-ui/help-tiles'
 import { createPanelTelemetry } from '../composables/panelTelemetry.js'
 import { panelVersion } from '../composables/panelVersion.js'
 import { SEARCH_INDEX } from '@settings-data'
@@ -169,7 +154,6 @@ import { settingsLabel } from '../composables/settingsLabel.js'
 import { ensureBaseLabels } from '../composables/settingsBase.js'
 import PanelHome from './PanelHome.vue'
 import PanelBusyLayer from './PanelBusyLayer.vue'
-import UpdateDownloadChip from './UpdateDownloadChip.vue'
 import PanelWebHost from './PanelWebHost.vue'
 import VddSettings from './VddSettings.vue'
 import Welcome from './welcome.vue'
@@ -219,13 +203,10 @@ import { proxyBlock } from '../composables/proxyBlock.js'
 import { hostData } from '../composables/hostData.js'
 import { createGuideData } from '../composables/guideData.js'
 import PanelPending from './PanelPending.vue'
-import { helpUpdateView } from '../composables/helpUpdate.js'
-import { recordUpdateCheck, useUpdateCheckTime } from '../composables/useUpdateCheckTime.js'
 import { useHostReach } from '../composables/useHostReach.js'
 import { ROW_OF_ROUTE, railItems, pageItems, barItems, barCurrent } from '../composables/panelNav.js'
 import { rtssInstalled, readRtssInstall } from '../composables/rtssInstall.js'
 import { rowKeywords, parseSettingsHash } from 'foundation-ui/settings/index.js'
-import { hasUpdate } from '../composables/updateCheckError.js'
 import { useI18n } from '../desktop/i18n/index.js'
 import { PRODUCT_NAME } from '../config/brand.js'
 import { useDualSenseStatus } from '../composables/useDualSenseStatus.js'
@@ -236,15 +217,13 @@ let rtssRefresh = 0
 const refreshRtssInstall = () => import('@tauri-apps/api/core')
   .then(({ invoke }) => readRtssInstall(invoke))
   .catch(() => { if (rtssInstalled.value === null) rtssInstalled.value = false })
-const UpdateDialog = defineAsyncComponent(() => import('./UpdateDialog.vue'))
 const props = defineProps({ webuiPath: { type: String, default: '/' } })
 const emit = defineEmits(['route-change', 'webui-navigate'])
 const { t, locale, choice: localeChoice, setChoice: setLocaleChoice, systemLocale } = useI18n()
 const quitText = computed(() => panelQuitTexts(locale.value))
 const {
-  isMaximized, isAdmin, showUpdateDialog, updateInfo, currentVersion, skippedVersion, router, themeMode, setTheme,
+  isMaximized, isAdmin, currentVersion, router, themeMode, setTheme,
   openVddSettings, openWelcome, openWebStream, openAiAssistant, openControllers, openRtxHdr, skipVersion,
-  includePrerelease, setIncludePrerelease,
 } = useSidebarState()
 const { minimizeWindow, toggleMaximize, closeWindow } = useWindowControls(isMaximized)
 // Keep a real exit distinct from the X: the X still hides into the tray, while
@@ -266,7 +245,7 @@ onMounted(() => { void useAppearance().init() })
 watch(() => router.currentRoute.value, (route) => useAppearance().setScope(route === ROUTES.HOME ? 'home' : 'other'), { immediate: true })
 const { onTouchWindowDragStart } = useTouchWindowDrag(isMaximized, { onDoubleTap: toggleMaximize })
 const {
-  openUrl, cleanupCovers, restartAsAdmin, checkForUpdates, openGamepadTest, openStylusInputProbe,
+  openUrl, cleanupCovers, restartAsAdmin, openGamepadTest, openStylusInputProbe,
   showClipboardSyncStatus, initClipboardSyncStatus, clipboardSyncEnabled, clipboardSyncStateWord,
 } = useTools()
 const { runtime, refresh: refreshRuntime } = useDeviceRuntime()
@@ -297,20 +276,9 @@ const goHome = () => openWebUi('/')
 // 新手引导 opens over the page it was opened from (帮助与关于): closing it, with its button or Esc, goes back there; started alone (first run) it opens the overview
 const closeWelcome = () => (router.nav.canPop.value ? router.goBack() : goHome())
 // the result of a check also stands for "up to date" (is_latest, shown as the sheet of the newest version): only a result that offers a newer version is an update to show on the overview
-const updateAvailable = hasUpdate
-const handleCheckForUpdates = async (channel = null) => {
-  const result = await checkForUpdates(channel)
-  recordUpdateCheck()
-  if (!result) return false
-  updateInfo.value = result
-  showUpdateDialog.value = true
-  // the person asked and is looking at the answer
-  remember(afterOpened(afterCheck(noticeState.value, { version: result.version, is_latest: result.is_latest }, { installed: installedKnown.value ? currentVersion.value : '' })))
-  return true
-}
 const toolsCtx = {
   t, router, webuiPath: toRef(props, 'webuiPath'), openWebUi, openControllers, openUrl, openGamepadTest,
-  openStylusInputProbe, cleanupCovers, restartAsAdmin, showClipboardSyncStatus, handleCheckForUpdates,
+  openStylusInputProbe, cleanupCovers, restartAsAdmin, showClipboardSyncStatus,
   // the clipboard sync status opens the switch that force-disables the sync (设置 → 输入与外设 → 键盘)
   openClipboardSyncSetting: () => jumpConfig({ tab: 'input', sub: 'keyboard', focus: 'clipboard_sync' }),
 }
@@ -319,16 +287,13 @@ const toolsMenuItems = computed(() => createUtilityTools(toolsCtx))
 const componentStatus = useComponentStatus({
   locale,
   go: { vdd: () => jumpTo(ROUTES.VDD_SETTINGS), components: () => jumpTo(ROUTES.COMPONENTS), microphone: () => jumpTo(ROUTES.MICROPHONE), page: () => jumpTo(ROUTES.COMPONENT_STATUS) },
-  update: () => ({ state: updateInfo.value ? (updateInfo.value.is_latest ? 'latest' : 'available') : '', next: updateInfo.value?.version || '' }),
-  check: () => handleCheckForUpdates(),
 })
 
 // what is wrong with the host or the app right now goes to the status button of the caption bar
 useSystemNotices({
   status: componentStatus,
   locale,
-  go: { components: () => jumpTo(ROUTES.COMPONENTS), microphone: () => jumpTo(ROUTES.MICROPHONE), vdd: () => jumpTo(ROUTES.VDD_SETTINGS), update: () => { showUpdateDialog.value = true } },
-  update: () => ({ state: updateInfo.value && !updateInfo.value.is_latest ? 'available' : '', next: updateInfo.value?.version || '' }),
+  go: { components: () => jumpTo(ROUTES.COMPONENTS), microphone: () => jumpTo(ROUTES.MICROPHONE), vdd: () => jumpTo(ROUTES.VDD_SETTINGS) },
 })
 // the developers' answers to the feedback this window sent go to the same status button (and open in the sheet DevReportHost draws)
 useFeedbackReplies({ locale })
@@ -341,39 +306,6 @@ const nav = router.nav
 // ---- the version in the caption bar and the notice of a waiting update (kept from the checks the updater already runs; nothing here asks the network)
 const buildInfo = ref(null)
 onMounted(async () => { try { buildInfo.value = await sunshine.getBuildInfo() } catch { buildInfo.value = null } })
-const noticeState = ref(readNotice(localStorage))
-const installedKnown = computed(() => /^[vV]?\d/.test(String(currentVersion.value || '')) && currentVersion.value !== '0.0.0')
-const notice = computed(() => (installedKnown.value ? noticeView(noticeState.value, { installed: currentVersion.value, skipped: skippedVersion.value }) : { waiting: false, version: '', dot: false }))
-const remember = (next) => { noticeState.value = next; writeNotice(localStorage, next) }
-watch(updateInfo, (info) => { if (info) remember(afterCheck(noticeState.value, { version: info.version, is_latest: info.is_latest }, { installed: installedKnown.value ? currentVersion.value : '' })) }, { immediate: true })
-// 软件更新 is on 面板设置 (关于 shows it too, and so does the sheet a person's own 检查更新 opens): opening one of them puts the dot out for the version that waits; a newer one brings it back.
-// The sheet the updater opens by itself when it finds an update is not the person opening it: the dot stays.
-const updatesOpen = computed(() => router.currentRoute.value === ROUTES.PANEL_SETTINGS || router.currentRoute.value === ROUTES.ABOUT)
-watch([updatesOpen, () => notice.value.version], ([open]) => { if (open && noticeState.value.available) remember(afterOpened(noticeState.value)) }, { immediate: true })
-const openUpdates = () => { jumpTo(ROUTES.PANEL_SETTINGS) }
-// 软件更新 on the tile of 帮助与关于: the state of the check that already runs (notice: a version waits and is not skipped; updateInfo: a check answered; the person's own check on the tile: checking, or failed),
-// and the action on the tile: 检查更新 asks the one checker (its sheet shows the answer), 更新 opens the sheet. Pressing 更新 counts as opening the update: the dot goes out for that version.
-const tileChecking = ref(false)
-const tileFailed = ref(false)
-const lastUpdateCheck = useUpdateCheckTime()
-const helpUpdate = computed(() => helpUpdateView(
-  { checking: tileChecking.value, waiting: notice.value.waiting, failed: tileFailed.value, answered: !!updateInfo.value },
-  { installed: currentVersion.value, next: notice.value.version, checkedAt: lastUpdateCheck.at.value },
-))
-const checkFromTile = async () => {
-  if (tileChecking.value) return
-  tileChecking.value = true
-  tileFailed.value = false
-  try { tileFailed.value = !(await handleCheckForUpdates()) } catch { tileFailed.value = true } finally { tileChecking.value = false }
-}
-// an answer of the one checker (from the tile, from 面板设置, from the updater) ends a failure the tile kept
-watch(updateInfo, (info) => { if (info) tileFailed.value = false })
-// 更新 opens the sheet only when there is a whole answer to show (a window made again can remember a waiting version before the updater has answered): without one the one checker is asked first
-const openUpdateFromTile = async () => {
-  if (!updateInfo.value) { await checkFromTile(); if (!updateInfo.value) return }
-  remember(noticeAfterTile(noticeState.value, updateTile(helpUpdate.value, helpTileTexts(locale.value))))
-  showUpdateDialog.value = true
-}
 const onVersionCopied = (text) => useNotify().snack(text ? captionTexts(locale.value).copiedNote : captionTexts(locale.value).copyFailed)
 // ---- the global back: the places a person left by a jump (体检 → 网络, a home tile → its settings); the person's own moves clear it
 const jumps = createJumpHistory({
@@ -491,9 +423,7 @@ const panelTelemetry = createPanelTelemetry({
   getBase: async () => sunshine.getProxyUrl(),
   getVersion: panelVersion,
   // the source the last download really came from, else the setting (the native side never answers empty); outside the app: the remembered choice
-  getUpdateSource: async () => { try { return String(await invoke('get_update_source_used')) } catch { try { return localStorage.getItem(SOURCE_KEY) || 'auto' } catch { return 'auto' } } },
   // why the chosen source (Mirror酱) was not the one used in the last download: version_lag, cdk_invalid, quota, network, no_cdk; empty when it was used or not chosen
-  getUpdateSourceMiss: async () => { try { return String(await invoke('get_update_source_miss')) } catch { return '' } },
 })
 watch(() => nav.current.value, (page) => { if (page) panelTelemetry.page(String(page)) }, { immediate: true })
 // the first-run guide counts its steps through the same sender (guide_funnel; usage statistics choice)
@@ -524,7 +454,7 @@ const announcements = useAnnouncements({ locale, version: announceVersion })
 const appearanceLabel = computed(() => settingsLabel(locale.value, 'shell.appearance', t.value.settings.appearance))
 const announcementsUnread = announcements.unread
 // a dot on the help rail while an update is waiting (the about page checks and opens the update sheet)
-const rail = computed(() => railItems(t.value, { developer: devmodeTexts(locale.value).rail }, locale.value).filter((item) => item.id !== 'developer' || developerMode.enabled.value).map((item) => (item.id === 'overview' && announcementsUnread.value ? { ...item, badge: announcementsUnread.value } : item.id === 'settings' && notice.value.dot ? { ...item, badge: 'dot' } : item.id === 'assistant' && mitaState.unread ? { ...item, badge: 'dot' } : item.id === 'developer' && devActivity.unseen.value ? { ...item, badge: 'dot' } : item)))
+const rail = computed(() => railItems(t.value, { developer: devmodeTexts(locale.value).rail }, locale.value).filter((item) => item.id !== 'developer' || developerMode.enabled.value).map((item) => (item.id === 'overview' && announcementsUnread.value ? { ...item, badge: announcementsUnread.value } : item.id === 'assistant' && mitaState.unread ? { ...item, badge: 'dot' } : item.id === 'developer' && devActivity.unseen.value ? { ...item, badge: 'dot' } : item)))
 // the one-time thank-you line after the guided first run
 const railLabel = (id) => (id === 'developer' ? devmodeTexts(locale.value).rail : id === 'appearance' ? appearanceLabel.value : id === 'online-mode' ? onlineModeText(locale.value, 'panel.title') : t.value.m3e.nav[id])
 // Developer mode (seven taps on the version in 关于): the row of 开发者选项 in 系统, and the overlays the page chose, applied at start
@@ -696,7 +626,6 @@ const actionHandlers = {
   connect: () => connect.show('pair'),
   download: () => connect.show('install'),
   exportDiag: () => jumpTo(ROUTES.DIAGNOSTICS),
-  checkUpdate: () => handleCheckForUpdates(),
   logs: () => jumpTo(ROUTES.DIAGNOSTICS),
   addApp: () => jumps.jump(() => { emit('webui-navigate', '/apps#guide-add'); router.navigate(ROUTES.WEB_APPS) }),
   scanGames: () => jumps.jump(() => { emit('webui-navigate', '/apps#guide-scan'); router.navigate(ROUTES.WEB_APPS) }),
@@ -768,7 +697,6 @@ const DOCTOR_PAGES = {
   components: () => router.navigate(ROUTES.COMPONENTS),
   logs: () => router.navigate(ROUTES.DIAGNOSTICS),
   config: () => openConfig({ tab: 'files' }),
-  update: () => router.navigate(ROUTES.ABOUT),
 }
 const goDoctorTarget = (target) => jumps.jump(() => {
   const [kind, id] = String(target).split(':')
@@ -816,7 +744,7 @@ const onListNavigate = (item) => (item.route ? openSettingsRoute(item) : openRou
 
 const sceneTexts = computed(() => ({ resize: t.value.m3e.resize, main: t.value.m3e.nav.main, expand: t.value.m3e.nav.expand, collapse: t.value.m3e.nav.collapse, shortcuts: t.value.m3e.shortcuts, back: t.value.m3e.back, search: t.value.m3e.search, help: t.value.m3e.shortcutHelp, section: t.value.m3e.section, close: t.value.m3e.clear }))
 // the bottom bar of a narrow window: five destinations, the settings categories behind one, the rest behind 更多
-const bar = computed(() => barItems(t.value).map((item) => (item.id === 'overview' && announcementsUnread.value ? { ...item, badge: announcementsUnread.value } : item.id === 'more' && notice.value.dot ? { ...item, badge: 'dot' } : item)))
+const bar = computed(() => barItems(t.value).map((item) => (item.id === 'overview' && announcementsUnread.value ? { ...item, badge: announcementsUnread.value } : item)))
 const barCur = computed(() => (router.currentRoute.value === ROUTES.SETTINGS_HUB ? 'settings-hub' : barCurrent(nav.rail.value)))
 const moreOpen = ref(false)
 const sponsorOpen = ref(false)
@@ -915,7 +843,6 @@ const actions_openUrl = async (item) => {
 }
 // Old call sites speak in short ids; each maps to a destination.
 const openDestination = (id) => jumps.jump(() => {
-  if (id === 'check-update') { handleCheckForUpdates(); return }
   if (id.startsWith('announcement:')) { router.navigate(ROUTES.ANNOUNCEMENTS, { id: id.slice(13) }); return }
   if (id.startsWith('setting:')) { const entry = searchItems.value.find((e) => e.keyName === id.slice(8)); if (entry) onSearch(entry); return }
   if (id === 'welcome') { openWelcome(); return }
@@ -952,7 +879,7 @@ const openPanelPage = (page) => {
 }
 defineExpose({
   openVddSettings, openWelcome, openWebStream, openAiAssistant, openControllers, openRtxHdr, openPanelPage, openStartGuide,
-  goHome, checkForUpdates: handleCheckForUpdates, router, followFrame,
+  goHome, router, followFrame,
 })
 </script>
 

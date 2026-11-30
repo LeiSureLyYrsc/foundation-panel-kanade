@@ -20,7 +20,6 @@ import { onlineModeText } from '../ctxmenu/kanadeOnlineMode.js'
 
 const props = defineProps({
   runtime: { type: Object, required: true },
-  updateAvailable: { type: Boolean, default: false },
 })
 const emit = defineEmits(['open', 'webui-navigate'])
 const { t, locale } = useI18n()
@@ -81,7 +80,7 @@ const model = computed(() => {
     memTotal: state.memory?.system_total_memory || 0, memAvail: state.memory?.system_available_memory || 0, memProcess: state.memory?.total_working_set,
   } : null
   const base = buildHomeModel({
-    host: { name: state.config?.sunshine_name || 'Sunshine', version: state.version, uptimeMs: uptimeMs.value, running: state.loaded, update: props.updateAvailable ? h.value.update : '' },
+    host: { name: state.config?.sunshine_name || 'Sunshine', version: state.version, uptimeMs: uptimeMs.value, running: state.loaded },
     session: s ? { ...s, fpsMeasured: perfSession.value?.frame_rates?.encoded?.fps ?? perfSession.value?.host_latency?.recent_fps, latencyMs: perfSession.value?.host_latency?.avg_ms, ...pipelineAverages(perfSession.value) } : null,
     series: state.series, sys, encoder: state.config?.active_encoder || '',
     codecModes: state.config && state.config.hevc_mode !== undefined ? { hevc: state.config.hevc_mode, av1: state.config.av1_mode } : null,
@@ -147,7 +146,7 @@ const catalogueInput = computed(() => {
     reach: hostReach.view.report, reachChecking: hostReach.view.status === 'loading', reachStatus: hostReach.view.status, reachCause: hostReach.view.cause, reachHttp: hostReach.view.http, reachProgress: hostReach.view.progress,
     sysinfo: nics.info.value,
     mic: props.runtime.mic,
-    host: { version: state.version, update: props.updateAvailable ? h.value.update : '' },
+    host: { version: state.version },
     session: s ? { ...s, fpsMeasured: p?.frame_rates?.encoded?.fps, latencyMs: p?.host_latency?.avg_ms, latencyP95Ms: p?.host_latency?.p95_ms, ...pipelineAverages(p), ...perfExtras(p), uptimeMs: sessionClock.uptimeMs.value ?? p?.uptime_ms ?? s.uptimeMs } : null,
     history: { samples: history.samples, sessions: history.sessions, days: history.days, last: () => history.last() },
     sys: model.value.info.some((i) => i.id === 'memory') && state.memory ? { memTotal: state.memory.system_total_memory, memAvail: state.memory.system_available_memory } : null,
@@ -174,7 +173,7 @@ const smartSignals = computed(() => ({
   problems: startupProblems((parseErrorLog(state.logText, Infinity)?.rows || []).filter((r) => r.level === 'Fatal').map((r) => r.text), String(locale.value)).length, problemComponents: compRows().filter((r) => r.state === 'error' || r.state === 'warn').map((r) => r.id),
   recentErrors: (state.errorLog?.rows || state.errorLog || []).length || 0, isNew: isNew.value,
   wifiHost: nics.defaultNic.value?.type === 'wifi', linkSlowMbps: nics.defaultNic.value?.link_speed_mbps && nics.defaultNic.value.link_speed_mbps < 1000 ? nics.defaultNic.value.link_speed_mbps : 0,
-  reachBad: reachProblem.value, updateAvailable: props.updateAvailable,
+  reachBad: reachProblem.value,
 }))
 // the overview is drawn (not its skeleton) once what it is drawn from is known: the session and the clients of the host, the DualSense keys of a running stream, the covers the tiles take a class from
 // (has-art) and the colours the host card takes from the game's cover. From the kept data of an earlier visit that is the first frame; a first visit waits for the reads (they go out together) and for at most
@@ -214,7 +213,6 @@ function onAction(a) {
     case 'address-save': saveSetting({ key: 'external_endpoints', value: a.value?.value ?? '' }).then(() => saveSetting({ key: 'external_ip', value: '' })).then(() => hostReach.refresh(true)).catch(() => {}); break
     case 'reach-check': hostReach.refresh(true); break
     case 'pin-open': emit('open', `setting:${a.value?.key}`); break
-    case 'detail-external': emit('open', 'check-update'); break
     case 'open-url': openExternalUrl(a.value); break
     case 'open-desktop': void openBigScreenWithNotice((m) => notify.snack(m), t.value.sidebar.openBigScreenFailed); break
     case 'pair-qr-begin': pairQr.begin(a.value === true); break

@@ -98,7 +98,7 @@ impl Default for TrayPrefs {
 
 /// The tile ids of the quick panel (foundation-ui `TILES`, src/tray/trayModel.js; trayWiring.test.js compares the two lists). An id outside it is dropped.
 pub const TILE_IDS: [&str; 17] = [
-    "open_main_panel", "open_desktop", "connect_device", "download_client", "vdd", "auto_start", "check_update", "open_sunshine", "show_toolbar", "host_performance", "rtss_control", "log_console",
+    "open_main_panel", "open_desktop", "connect_device", "download_client", "vdd", "auto_start", "open_sunshine", "show_toolbar", "host_performance", "rtss_control", "log_console",
     "prevent_sleep", "restart_user_mode", "vdd_toggle_keep_enabled", "vdd_toggle_headless_create", "reset_display",
 ];
 /// The slider keys of the quick panel (foundation-ui `SLIDER_KEYS`).
@@ -332,7 +332,7 @@ mod tests {
         assert_eq!((none.tiles, none.sliders), (ids(&[]), ids(&[])));
         // it survives the file, and an old record without it reads as the default
         let parsed = parse(r#"{"right":"v3","tiles":["open_desktop","check_update"],"sliders":["dpi","refresh"]}"#);
-        assert_eq!((parsed.tiles, parsed.sliders), (ids(&["open_desktop", "check_update"]), ids(&["dpi", "refresh"])));
+        assert_eq!((parsed.tiles, parsed.sliders), (ids(&["open_desktop"]), ids(&["dpi", "refresh"])));
         assert_eq!(parse(r#"{"right":"v3"}"#).tiles, None);
         assert_eq!(parse(r#"{"tiles":"x"}"#), TrayPrefs::default(), "a wrong shape is the default record");
     }

@@ -45,7 +45,7 @@ function removeAction(id, uninstall) {
   }
 }
 
-export function useComponentStatus({ locale, go = {}, update = () => ({}), check = () => {} } = {}) {
+export function useComponentStatus({ locale, go = {} } = {}) {
   if (controller) return controller
   const open = (fn, label) => ({ run: () => fn?.(), ...(label ? { label } : {}) })
   const both = (fn) => ({ update: open(fn, (T) => T.updateRepair), repair: undefined })
@@ -74,8 +74,7 @@ export function useComponentStatus({ locale, go = {}, update = () => ({}), check
         try { version = (await sunshine.getVersion()) || '' } catch { /* the version stays empty */ }
         let reachable = true
         try { await hostConfig() } catch { reachable = false }
-        const u = update() || {}
-        return { version: version === 'Unknown' ? '' : version, reachable, update: u.state || '', next: u.next || '' }
+        return { version: version === 'Unknown' ? '' : version, reachable }
       },
     },
     actions: {
@@ -87,7 +86,6 @@ export function useComponentStatus({ locale, go = {}, update = () => ({}), check
       mic: { open: open(go.microphone) },
       dlssnr: enhancementActions('dlssnr', { texts: () => controller.text(), refresh: () => controller.check('dlssnr') }),
       rtxhdr: enhancementActions('rtxhdr', { texts: () => controller.text(), refresh: () => controller.check('rtxhdr') }),
-      host: { update: open(check) },
       sparxie: sparxieActions({ base: async () => String((await sunshine.getProxyUrl()) || '').replace(/\/$/, ''), texts: () => controller.text(), refresh: () => controller.refresh(['sparxie']), progress: (value) => controller.setProgress('sparxie', value) }),
     },
   }))

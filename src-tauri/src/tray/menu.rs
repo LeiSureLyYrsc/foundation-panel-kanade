@@ -416,7 +416,6 @@ pub(super) fn build_tray_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<M
     let settings_submenu =
         Submenu::with_id_and_items(app, "settings", s.settings_menu, true, &settings_items)?;
 
-    let check_update = MenuItem::with_id(app, "check_update", s.check_update, true, None::<&str>)?;
     let about = MenuItem::with_id(app, "about", s.about, true, None::<&str>)?;
     let feedback = MenuItem::with_id(app, "feedback", s.feedback, true, None::<&str>)?;
     let help_separator = PredefinedMenuItem::separator(app)?;
@@ -458,7 +457,6 @@ pub(super) fn build_tray_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<M
         s.help_menu,
         true,
         &[
-            &check_update,
             &about,
             &feedback,
             &help_separator,

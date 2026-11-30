@@ -3,7 +3,6 @@ use crate::proxy_server;
 use crate::sunshine;
 use crate::toolbar;
 use crate::tray;
-use crate::update;
 use crate::windows;
 use log::{debug, error, info, warn};
 use tauri::{App, AppHandle, Emitter, Manager};
@@ -80,11 +79,7 @@ pub fn setup_application(app: &mut App) -> Result<(), Box<dyn std::error::Error>
         windows::register_agent_restart();
         crate::desktop_settings::apply_startup_settings(&app_handle, &desktop_settings);
     }
-    // 更新偏好属于应用级状态，必须在 `--hidden` 的纯托盘代理模式下也立即注册。
-    // 自动联网检查仍在后面按窗口启动模式决定，避免把状态初始化和网络行为耦合。
-    update::init_update_preferences(&app_handle)?;
     if !crate::test_isolation::active() {
-        crate::install_integrity::start(app_handle.clone());
         if desktop_settings.clipboard_sync_enabled {
             crate::clipboard::auto_start();
         }
@@ -182,8 +177,6 @@ pub fn setup_application(app: &mut App) -> Result<(), Box<dyn std::error::Error>
 
     // 延迟任务
     tasks.0.push(tauri::async_runtime::spawn(async move {
-        update::emit_update_result_if_requested(&app_handle);
-
         // PIN 配对窗口
         if url_contains_pin {
             info!("🔐 将在应用启动后打开 PIN 配对窗口");

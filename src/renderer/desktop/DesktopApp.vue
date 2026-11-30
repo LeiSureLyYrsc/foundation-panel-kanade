@@ -158,7 +158,6 @@ import {
   desktopSettings,
   loadDesktopSettings,
   requestNotificationPermission,
-  showDesktopNotification,
 } from './composables/useDesktopSettings.js'
 import { useI18n } from './i18n/index.js'
 import DeskViewSkeleton from './components/DeskViewSkeleton.vue'
@@ -252,7 +251,6 @@ const runningStat = computed(() => statFor(runningGame.value?.appName))
 // Tauri invoke
 const invoke = ref(null)
 let settingsListener = null
-let updateUnlisten = null
 let desktopNavigateUnlisten = null
 let keyboardBackListener = null
 
@@ -260,35 +258,6 @@ function applyRuntimeSettings() {
   document.documentElement.dataset.fdDevMode = desktopSettings.value.devMode ? 'true' : 'false'
   if (desktopSettings.value.notifications) {
     requestNotificationPermission(desktopSettings.value).catch(() => {})
-  }
-}
-
-function settingsText(key, fallback, replacements = {}) {
-  let text = t.value.settings?.[key] || fallback
-  for (const [name, value] of Object.entries(replacements)) {
-    text = text.replace(`{${name}}`, value)
-  }
-  return text
-}
-
-async function setupUpdateNotifications() {
-  try {
-    const { listen } = await import('@tauri-apps/api/event')
-    updateUnlisten = await listen('update-available', (event) => {
-      if (!desktopSettings.value.notifications || !desktopSettings.value.updateNotify) return
-      // the event also carries the answer "up to date" of a check the person asked for (is_latest): nothing to announce
-      if (event.payload?.is_latest) return
-      const version = event.payload?.version || ''
-      showDesktopNotification(
-        settingsText('notificationTitle', 'Sunshine'),
-        version
-          ? settingsText('updateAvailableVersion', 'Update available: {version}', { version })
-          : settingsText('updateAvailable', 'Update available'),
-        desktopSettings.value
-      )
-    })
-  } catch {
-    // event API unavailable outside Tauri
   }
 }
 
@@ -323,14 +292,12 @@ onMounted(async () => {
   settingsListener = () => applyRuntimeSettings()
   window.addEventListener(DESKTOP_SETTINGS_UPDATED, settingsListener)
   await setupDesktopNavigationEvents()
-  await setupUpdateNotifications()
   await initGameSession()
 })
 
 onUnmounted(() => {
   systemDark?.removeEventListener?.('change', onSystemScheme)
   if (settingsListener) window.removeEventListener(DESKTOP_SETTINGS_UPDATED, settingsListener)
-  if (updateUnlisten) updateUnlisten()
   if (desktopNavigateUnlisten) desktopNavigateUnlisten()
   if (keyboardBackListener) window.removeEventListener('keydown', keyboardBackListener)
   disposeGameSession()

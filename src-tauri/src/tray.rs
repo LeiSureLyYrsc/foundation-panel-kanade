@@ -15,7 +15,7 @@ use tauri::{
 
 #[cfg(target_os = "windows")]
 use crate::desktop_settings;
-use crate::{proxy_server, sunshine, toolbar, tray_config, update, utils, windows};
+use crate::{proxy_server, sunshine, toolbar, tray_config, utils, windows};
 
 mod actions;
 mod display_sliders;
@@ -352,7 +352,6 @@ struct TrayStrings {
     web_stream: &'static str,
     #[cfg(debug_assertions)]
     debug_page: &'static str,
-    check_update: &'static str,
     about: &'static str,
     feedback: &'static str,
     shutdown: &'static str,
@@ -447,7 +446,6 @@ const ZH_STRINGS: TrayStrings = TrayStrings {
     web_stream: "Web 串流服务",
     #[cfg(debug_assertions)]
     debug_page: "调试页面",
-    check_update: "检查更新",
     about: "关于 Sunshine",
     feedback: "反馈问题…",
     shutdown: "退出 Sunshine",
@@ -541,7 +539,6 @@ const EN_STRINGS: TrayStrings = TrayStrings {
     web_stream: "Web Streaming",
     #[cfg(debug_assertions)]
     debug_page: "Debug Page",
-    check_update: "Check for Updates",
     about: "About Sunshine",
     feedback: "Send feedback…",
     shutdown: "Exit Sunshine",
@@ -635,7 +632,6 @@ const JA_STRINGS: TrayStrings = TrayStrings {
     web_stream: "Web ストリーミング",
     #[cfg(debug_assertions)]
     debug_page: "デバッグページ",
-    check_update: "更新を確認",
     about: "Sunshine について",
     feedback: "フィードバックを送る…",
     shutdown: "Sunshine を終了",

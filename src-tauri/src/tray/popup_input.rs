@@ -31,7 +31,7 @@ const WINDOW_WAIT: Duration = Duration::from_millis(12_000);
 pub(super) const ITEM_IDS: [&str; 46] = [
     "tray_status", "recover_service", "tray_notification_action", "open_main_panel", "connect_device", "download_client", "open_desktop", "auto_start", "open_sunshine", "vdd_settings", "vdd_create",
     "vdd_close", "vdd_toggle_keep_enabled", "vdd_toggle_headless_create", "reset_display", "show_toolbar", "host_performance", "rtss_control", "web_stream", "log_console", "debug_page", "lang_zh",
-    "lang_en", "lang_ja", "prevent_sleep", "restart_user_mode", "import_config", "export_config", "reset_config", "clear_cache", "check_update", "about", "feedback", "star_project", "visit_project_sunshine",
+    "lang_en", "lang_ja", "prevent_sleep", "restart_user_mode", "import_config", "export_config", "reset_config", "clear_cache", "about", "feedback", "star_project", "visit_project_sunshine",
     "visit_project_moonlight", "visit_site", "visit_bilibili", "star_github", "sponsor_qiin", "sponsor_yundi339", "sponsor_skyhua", "sponsor_wechat", "sponsor_github", "restart", "shutdown",
 ];
 
@@ -346,7 +346,6 @@ pub(super) fn labels(s: &TrayStrings) -> Value {
     put("export_config", s.export_config);
     put("reset_config", s.reset_config);
     put("clear_cache", s.clear_cache);
-    put("check_update", s.check_update);
     put("about", s.about);
     put("feedback", s.feedback);
     put("star_project", s.star_project);
@@ -555,7 +554,6 @@ fn compose_state(app: &AppHandle, slow: &Slow, fresh: bool) -> Value {
         _ => (String::new(), String::new()),
     };
     let notification = tray_state.as_ref().filter(|state| state.notification.active).map(|state| menu::tray_notification_label(s, state));
-    let update_version = update::last_seen_update();
     #[cfg(target_os = "windows")]
     let user_mode = *SUNSHINE_USER_MODE_STATE.lock().unwrap_or_else(|p| p.into_inner());
     #[cfg(not(target_os = "windows"))]
@@ -595,7 +593,6 @@ fn compose_state(app: &AppHandle, slow: &Slow, fresh: bool) -> Value {
             "restart_user_mode": user_mode,
             "show_toolbar": app.get_webview_window("toolbar").is_some(),
         },
-        "update": update_version.map(|version| json!({ "version": version })),
         "ds5": ds5,
         "notification": notification,
         "sliders": sliders,

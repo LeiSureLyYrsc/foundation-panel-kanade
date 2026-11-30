@@ -25,9 +25,7 @@
 
     <SettingsAboutCard
       :app-version="appVersion"
-      :checking="checking"
       @open-link="openLink"
-      @check-update="checkUpdate"
     />
 
     <!-- what a sofa does not need often: tool paths, file sharing, the pet, the advanced switches -->
@@ -58,10 +56,8 @@ const { t } = useI18n()
 
 const {
   appVersion,
-  checking,
   settings,
   statusNotice,
-  checkUpdate,
   disposeSettingsState,
   initializeSettingsState,
   openLink,
@@ -114,12 +110,6 @@ const notificationSettings = computed(() => [  {
     key: 'connectionNotify',
     name: t.value.settings.connectionNotify,
     description: t.value.settings.connectionNotifyDesc,
-    disabled: !settings.value.notifications,
-  },
-  {
-    key: 'updateNotify',
-    name: t.value.settings.updateNotify,
-    description: t.value.settings.updateNotifyDesc,
     disabled: !settings.value.notifications,
   },
 ])

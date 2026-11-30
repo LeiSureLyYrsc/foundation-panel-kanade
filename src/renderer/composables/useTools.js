@@ -1,11 +1,10 @@
 import { ref } from 'vue'
-import { ElMessage, ElNotification, ElMessageBox, UPDATE_CHECK_MESSAGE } from './notifyMessage.js'
+import { ElMessage, ElNotification, ElMessageBox } from './notifyMessage.js'
 import { openExternalUrl, tools, controllerMeta, sunshine } from '@/tauri-adapter.js'
 import { latencyClockTexts } from 'foundation-ui/vue'
 import { pickStreamMonitor, centredOn } from './streamMonitor.js'
 import { useI18n } from '../desktop/i18n/index.js'
 import { formatMessage } from '../shared/format-message.js'
-import { isCurrentVersionUnknown, isPrereleaseUnavailable, updateCheckFailureText } from './updateCheckError.js'
 import { clipboardSyncState, clipboardSyncWorks } from './clipboardStatusView.js'
 import { setVisibleInterval, clearVisibleInterval } from './pageVisibility.js'
 
@@ -222,40 +221,6 @@ export function useTools() {
         console.error('重启失败:', error)
         ElMessage.error({ message: t.value.toolActions.restartFailed, id: 'admin-restart' })
       }
-    }
-  }
-
-  /**
-   * 检查更新，返回 UpdateInfo（包含 is_latest 标记）由调用方处理展示
-   */
-  const checkForUpdates = async (channel = null) => {
-    let progress = null
-    let failed = false
-    try {
-      const { invoke } = await import('@tauri-apps/api/core')
-
-      // one message for the whole check: the sentence stays until the answer comes (a slow check outlasts the usual 5 s), a failure replaces it where it stands
-      // (same id), an answer closes it because the dialog of the answer takes over
-      progress = ElMessage({ message: t.value.toolActions.checkingUpdates, id: UPDATE_CHECK_MESSAGE, duration: 0 })
-
-      const hasExplicitChannel = channel === 'stable' || channel === 'prerelease'
-      const result = hasExplicitChannel
-        ? await invoke('check_for_updates_for_channel', { channel })
-        : await invoke('check_for_updates')
-
-      if (result) {
-        return result // 返回更新信息（包含 is_latest 标记），让调用者处理
-      }
-      return null
-    } catch (error) {
-      console.error('检查更新失败:', error)
-      failed = true
-      const text = updateCheckFailureText(error, t.value.toolActions)
-      if (isPrereleaseUnavailable(error) || isCurrentVersionUnknown(error)) ElMessage.warning({ message: text, id: UPDATE_CHECK_MESSAGE })
-      else ElMessage.error({ message: text, id: UPDATE_CHECK_MESSAGE })
-      return null
-    } finally {
-      if (!failed) await progress?.close()
     }
   }
 
@@ -517,7 +482,6 @@ export function useTools() {
     openUrl,
     cleanupCovers,
     restartAsAdmin,
-    checkForUpdates,
     openGamepadTest,
     showClipboardSyncStatus,
     initClipboardSyncStatus,

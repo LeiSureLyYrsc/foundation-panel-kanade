@@ -2,10 +2,7 @@
 //! backup. The Web UI folder (`assets\web`) is the case that shows worst: the host then answers
 //! with its built-in English sign-in page and the pages inside the Control Panel stay empty.
 //!
-//! The Control Panel looks for the folder a little after it started and, when it is still missing a
-//! minute later (an update that is running moves it aside for a moment), asks to repair: the
-//! installer of the newest release is downloaded and run over the installed copy; settings and
-//! paired devices stay.
+//! Read-only diagnostics. This check does not fetch or run an installer.
 use std::path::Path;
 
 /// The pages the host serves first. Without them the Web UI cannot show anything.
@@ -30,84 +27,6 @@ pub fn install_integrity_status() -> Vec<String> {
         .into_iter()
         .map(str::to_string)
         .collect()
-}
-
-/// The words of the question, in the language of the person's Windows.
-fn repair_question(chinese: bool, missing: &[&str]) -> (&'static str, String) {
-    let list = missing.join("\n");
-    if chinese {
-        (
-            "Sunshine 安装不完整",
-            format!(
-                "Sunshine 的安装目录缺少文件，网页管理界面和面板里的内嵌页面无法显示。\n\n缺少：\n{list}\n\n现在修复吗？会下载最新版安装程序并重新安装，设置和已配对的设备会保留。"
-            ),
-        )
-    } else {
-        (
-            "Sunshine installation is incomplete",
-            format!(
-                "Files are missing from the Sunshine folder, so the web interface and the pages inside the Control Panel cannot be shown.\n\nMissing:\n{list}\n\nRepair now? The newest installer is downloaded and run over the installed copy; settings and paired devices stay."
-            ),
-        )
-    }
-}
-
-#[cfg(target_os = "windows")]
-fn ask_to_repair(missing: &[&str]) -> bool {
-    use windows::Win32::Foundation::HWND;
-    use windows::Win32::Globalization::GetUserDefaultUILanguage;
-    use windows::Win32::UI::WindowsAndMessaging::{
-        IDYES, MB_ICONWARNING, MB_SETFOREGROUND, MB_YESNO, MessageBoxW,
-    };
-    use windows::core::PCWSTR;
-
-    // the primary language id (low ten bits) of Chinese is 0x04
-    let chinese = unsafe { GetUserDefaultUILanguage() } & 0x3ff == 0x04;
-    let (title, body) = repair_question(chinese, missing);
-    let title: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
-    let body: Vec<u16> = body.encode_utf16().chain(std::iter::once(0)).collect();
-    let answer = unsafe {
-        MessageBoxW(
-            Some(HWND(std::ptr::null_mut())),
-            PCWSTR(body.as_ptr()),
-            PCWSTR(title.as_ptr()),
-            MB_YESNO | MB_ICONWARNING | MB_SETFOREGROUND,
-        )
-    };
-    answer == IDYES
-}
-
-/// Check the install some time after the start, twice, and ask once.
-pub fn start(app: tauri::AppHandle) {
-    #[cfg(target_os = "windows")]
-    std::thread::spawn(move || {
-        use log::{info, warn};
-        use std::time::Duration;
-
-        std::thread::sleep(Duration::from_secs(25));
-        let install_dir = crate::sunshine::install_dir();
-        if missing_files(&install_dir).is_empty() {
-            return;
-        }
-        // an update in progress moves the folder aside for a moment
-        std::thread::sleep(Duration::from_secs(75));
-        let missing = missing_files(&install_dir);
-        if missing.is_empty() {
-            return;
-        }
-        warn!("安装不完整，缺少: {}", missing.join(", "));
-        if !ask_to_repair(&missing) {
-            info!("安装不完整，用户暂不修复");
-            return;
-        }
-        tauri::async_runtime::spawn(async move {
-            if let Err(error) = crate::update::repair_installation(app).await {
-                warn!("修复安装失败: {error}");
-            }
-        });
-    });
-    #[cfg(not(target_os = "windows"))]
-    let _ = app;
 }
 
 #[cfg(test)]
@@ -151,12 +70,4 @@ mod tests {
         assert!(missing_files(dir.path()).is_empty());
     }
 
-    #[test]
-    fn the_question_names_the_missing_files_in_both_languages() {
-        let missing = ["assets\\web\\index.html"];
-        let (title, body) = repair_question(true, &missing);
-        assert!(title.contains("安装不完整") && body.contains("assets\\web\\index.html"));
-        let (title, body) = repair_question(false, &missing);
-        assert!(title.contains("incomplete") && body.contains("assets\\web\\index.html"));
-    }
 }

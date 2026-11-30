@@ -3,27 +3,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
 const page = readFileSync(new URL('./ControlPanelPage.vue', import.meta.url), 'utf8')
-const m3e = (f) => readFileSync(new URL(`../../../node_modules/foundation-ui/src/${f}`, import.meta.url), 'utf8')
-
-// 软件更新: choosing Mirror酱 opens the CDK field inside the same MGroup as the other rows. The field must be a row of the group (key icon inside, no loose outlined box)
-const updateGroup = page.slice(page.indexOf(":title=\"t.sidebar.softwareUpdate\""), page.indexOf('<PanelOptions'))
-const mirrorBlock = updateGroup.slice(updateGroup.indexOf("updateSource.source.value === 'mirror'"))
-
-test('the Mirror酱 CDK field sits in the one group of 软件更新 and carries its key icon', () => {
-  assert.equal((updateGroup.match(/<MGroup>/g) || []).length, 1, 'one group, not pieces')
-  assert.match(mirrorBlock, /<MFieldItem v-model="cdkDraft" icon="key" type="password"/)
-})
-
-test('the group package makes a field among rows a row of the group (card, corners, 2 px seam)', () => {
-  const css = m3e('css/notify.css')
-  assert.match(css, /\.m-group:has\(> \.m-item\):has\(> \.m-fieldrow\) \{ gap: 2px; \}/)
-  assert.match(css, /\.m-group:has\(> \.m-item\) > \.m-fieldrow \{ background: var\(--m-card\)/)
-  assert.match(m3e('vue/MFieldItem.vue'), /slot="leading-icon"/)
-})
-
-test('the CDK status row lets its three buttons drop below the text on a narrow panel', () => {
-  assert.match(mirrorBlock, /<MItem icon="verified_user" wrap /)
-  assert.match(m3e('vue/MItem.vue'), /wrap: \{ type: Boolean/)
+test('panel settings show the installed version without an updater control', () => {
+  assert.match(page, /data-installed-version[\s\S]*:text="currentVersion"/)
+  assert.doesNotMatch(page, /checkUpdate|updateSource|cdkDraft|updateChannel|MHelpTiles/)
 })
 
 test('the Panel has no 退出登录 row: the WebUI keeps its own log out in a browser', () => {
@@ -45,7 +27,7 @@ test('the Core Web UI target is separately editable, remembered, HTTPS-only, and
   assert.match(page, /props\.actions\.openUrl\(url\)/)
   assert.match(page, /@click="openCoreTarget\('\/'\)"/, 'the main action supplies its allowlisted root path instead of forwarding MouseEvent')
   assert.match(page, /@click="openCoreTarget\('\/password'\)"/, 'the account action supplies its allowlisted password path')
-  const coreBlock = page.slice(page.indexOf('<MSection :title="t.sidebar.coreTargetTitle">'), page.indexOf('<MSection :title="t.sidebar.softwareUpdate">'))
+  const coreBlock = page.slice(page.indexOf('<MSection :title="t.sidebar.coreTargetTitle">'), page.indexOf('<MSection data-installed-version>'))
   assert.equal((coreBlock.match(/<MGroup>/g) || []).length, 2, 'the standalone fields and browser action each have a compact group')
   const launch = coreBlock.slice(coreBlock.indexOf('<MItem wrap'), coreBlock.indexOf('</MGroup>', coreBlock.indexOf('<MItem wrap')))
   assert.doesNotMatch(launch, /PanelWebHost|webui-navigate|fetch\(|invoke\(/)
@@ -75,5 +57,5 @@ test('the saved target opens directly from panel preferences instead of consulti
   assert.match(page, /coreTargetOpenTitle/)
   assert.match(page, /coreTargetInvalidHost/)
   assert.match(target, /foundation\.core-webui-target\.v1/)
-  assert.doesNotMatch(page.slice(page.indexOf('<MSection :title="t.sidebar.coreTargetTitle">'), page.indexOf('<MSection :title="t.sidebar.softwareUpdate">')), /sunshine\.getUrl|sunshine\.getProxyUrl|probeHost|hostConn/)
+  assert.doesNotMatch(page.slice(page.indexOf('<MSection :title="t.sidebar.coreTargetTitle">'), page.indexOf('<MSection data-installed-version>')), /sunshine\.getUrl|sunshine\.getProxyUrl|probeHost|hostConn/)
 })

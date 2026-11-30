@@ -89,16 +89,15 @@ export function createDeveloperTools({ invoke, settings, locale = 'zh-CN', versi
     // What the report and the developer page show about this computer. The system, the GPUs and the WebView do not change while the panel runs: asked once. The host and the components change (an update, a driver
     // installed): kept for a minute. Nothing here may hold a window open: a probe that is slow is left out of this answer and kept when it arrives (the host version never blocks).
     environment: async () => {
-      const [info, gpus, dev, host, components, channel] = await Promise.all([
+      const [info, gpus, dev, host, components] = await Promise.all([
         within(keep('system', Infinity, () => call('get_system_info')), waits.system, {}),
         within(keep('gpus', Infinity, () => call('get_gpus')), waits.system, []),
         within(keep('webview', Infinity, () => call('dev_environment')), waits.system, {}),
         within(keep('host', MINUTE, async () => { const v = await hostVersion?.(); if (!v) throw new Error('no host version'); return v }), waits.host, null),
         within(keep('components', MINUTE, () => call('get_component_inventory')), waits.components, []),
-        within(tools.update.channel.get(), waits.channel, ''),
       ])
       return {
-        product: 'Foundation Sunshine panel', version: version || info.app_version || '', channel: channel || '',
+        product: 'Foundation Sunshine panel', version: version || info.app_version || '', channel: '',
         builds: [{ name: 'panel', sha: info.app_version || version || '' }], components: Array.isArray(components) ? components : [], host: host || '', os: info.os_version || '', arch: info.arch || dev.target || '', gpu: Array.isArray(gpus) ? gpus.join(', ') : '',
         webview: dev.webview || '', display: displayText(win), locale,
       }
@@ -146,10 +145,6 @@ export function createDeveloperTools({ invoke, settings, locale = 'zh-CN', versi
         if (answer.state !== 'sent') throw new Error(answer.reason || answer.state)
         return answer
       },
-    },
-    update: {
-      channel: { get: async () => ((await call('get_include_prerelease_preference')) ? 'prerelease' : 'stable'), set: (value) => call('set_include_prerelease_preference', { include: value === 'prerelease' }) },
-      check: async () => { const channel = await tools.update.channel.get(); const info = await call('check_for_updates_for_channel', { channel }); return info ? { latest: Boolean(info.is_latest), version: info.version || '' } : { latest: true, version } },
     },
   }
   if (save) tools.exportText = save

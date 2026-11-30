@@ -85,7 +85,6 @@ mod toolbar;
 mod tray;
 mod tray_config;
 mod tray_prefs;
-mod update;
 mod usbip;
 mod utils;
 mod vdd;
@@ -211,9 +210,6 @@ fn main() {
         }
 
         if desktop_settings::try_remove_auto_start_from_args() {
-            return;
-        }
-        if update::try_run_updater_helper_from_args() {
             return;
         }
         if sunshine::try_run_core_compatibility_check_from_args() {
@@ -392,24 +388,7 @@ fn main() {
             fs_utils::upload_steam_cover,
             fs_utils::save_text_file,
             fs_utils::save_binary_file,
-            update::check_for_updates,
-            update::check_for_updates_for_channel,
-            update::start_update_checker_when_ui_ready,
-            update::get_include_prerelease_preference,
-            update::set_include_prerelease_preference,
-            update::update_cdk_present,
-            update::update_cdk_set,
-            update::update_cdk_clear,
-            update::update_mirrorchyan_check,
-            update::set_update_source,
-            update::get_update_source_used,
-            update::get_update_source_miss,
-            update::download_update,
-            update::repair_installation_command,
             install_integrity::install_integrity_status,
-            update::download_update_status,
-            update::check_cached_update,
-            update::install_update,
             logger::get_all_logs,
             logger::clear_logs,
             logger::export_logs,

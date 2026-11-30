@@ -21,7 +21,7 @@ test('the shell follows the frame only while the frame is what is displayed, and
   assert.match(body, /if \(!isWebPage\.value\) return/)
   assert.match(body, /framedMove\(path, \{ route: router\.currentRoute\.value, params: nav\.detail\.value\?\.params \}/)
   assert.match(body, /jumps\.jump\(\(\) => router\.navigate\(move\.route, move\.params\)\)/)
-  assert.match(shell, /goHome, checkForUpdates: handleCheckForUpdates, router, followFrame,/)
+  assert.match(shell, /goHome, router, followFrame,/)
 })
 
 test('the script the proxy puts into every page reports a place set by the page\'s hash as well as a new document', () => {
@@ -37,8 +37,7 @@ test('the moves the product makes for the person are jumps: search actions, the 
     /logs: \(\) => jumpTo\(ROUTES\.DIAGNOSTICS\)/,
     /addApp: \(\) => jumps\.jump\(/,
     /scanGames: \(\) => jumps\.jump\(/,
-    /const openUpdates = \(\) => \{ jumpTo\(ROUTES\.PANEL_SETTINGS\) \}/,
-    /components: \(\) => jumpTo\(ROUTES\.COMPONENTS\), microphone: \(\) => jumpTo\(ROUTES\.MICROPHONE\), vdd: \(\) => jumpTo\(ROUTES\.VDD_SETTINGS\), update:/,
+    /components: \(\) => jumpTo\(ROUTES\.COMPONENTS\), microphone: \(\) => jumpTo\(ROUTES\.MICROPHONE\), vdd: \(\) => jumpTo\(ROUTES\.VDD_SETTINGS\)/,
     /@logs="jumpTo\(ROUTES\.DIAGNOSTICS\)"/,
     /@open-downloads="\(\) => \{ connect\.open\.value = false; jumps\.jump\(\(\) => openRoute\(ROUTES\.WEB_DOWNLOADS\)\) \}"/,
   ]) assert.match(shell, line)

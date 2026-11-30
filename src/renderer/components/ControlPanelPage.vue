@@ -21,28 +21,9 @@
           </MItem>
         </MGroup>
       </MSection>
-      <MSection :title="t.sidebar.softwareUpdate">
+      <MSection data-installed-version>
         <MGroup>
-          <MItem icon="system_update_alt" :title="t.sidebar.updateChannel" stack>
-            <template #control><MSeg block :label="t.sidebar.updateChannel" :model-value="includePrerelease" :options="channelOptions" @update:model-value="emit('channel-change', $event)" /></template>
-          </MItem>
-          <!-- the four sources as radio rows (the same rows as the first run): Mirror酱 carries 国内高速 and 付费 and says what it is -->
-          <MItem plain icon="cloud_download" :title="src.source" />
-          <MSourceList :texts="src" :source="updateSource.source.value" @pick="updateSource.setSource" />
-          <template v-if="updateSource.source.value === 'mirror'">
-            <MFieldItem v-model="cdkDraft" icon="key" type="password" :label="src.cdk" :supporting="updateSource.available.value ? src.cdkHint : src.unavailable" :disabled="!updateSource.available.value || updateSource.busy.value" autocomplete="off" />
-            <MItem action icon="link" :title="src.getCdk" @click="actions.openUrl(MIRRORCHYAN_CDK_URL)"><template #trail><MIcon name="open_in_new" /></template></MItem>
-            <MItem icon="verified_user" wrap :title="cdkResult.label" :text="cdkResult.lines.join(' ')">
-              <template #trail>
-                <MButton size="sm" icon="save" :disabled="!cdkDraft.trim() || !updateSource.available.value || updateSource.busy.value" @click="saveCdk">{{ src.save }}</MButton>
-                <MButton variant="text" size="sm" icon="fact_check" :disabled="!updateSource.hasCdk.value || updateSource.busy.value" @click="updateSource.checkCdk()">{{ src.check }}</MButton>
-                <MButton variant="text" size="sm" icon="delete" :disabled="!updateSource.hasCdk.value || updateSource.busy.value" @click="updateSource.clearCdk()">{{ src.clear }}</MButton>
-              </template>
-            </MItem>
-          </template>
-          <MItem icon="info" :title="t.sidebar.currentVersion" :text="currentVersion">
-            <template #trail><MButton variant="tonal" icon="refresh" :loading="checkingUpdate" @click="checkUpdate">{{ t.sidebar.checkUpdate }}</MButton></template>
-          </MItem>
+          <MItem icon="info" :title="t.sidebar.currentVersion" :text="currentVersion" />
           <MItem icon="schedule" :title="t.sidebar.lastCheck" :text="lastCheck.text() || t.sidebar.notChecked" />
         </MGroup>
       </MSection>
@@ -80,7 +61,11 @@
     <template v-else>
       <!-- the four things a person comes to 帮助与关于 for, first; the update state is on its tile, and 关于 says it on its second line -->
       <MSection>
-        <MHelpTiles :locale="locale" :update="update" @check="emit('check-update')" @open-update="emit('open-update')" @doctor="emit('open-doctor')" @downloads="emit('webui-navigate', '/downloads')" />
+        <MGroup>
+          <MItem action icon="health_and_safety" :title="helpTileTexts(locale).doctor" @click="emit('open-doctor')" />
+          <MItem action icon="download" :title="helpTileTexts(locale).downloads" @click="emit('webui-navigate', '/downloads')" />
+        </MGroup>
+        <MFeedbackCard :locale="locale" />
       </MSection>
       <MSection>
         <MGroup>
@@ -107,8 +92,8 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { MPage, MSection, MGroup, MItem, MSourceList, MChoiceItem, MSeg, MChip, MButton, MIcon, MFieldItem, MBanner, MSupportSheet, MSwitch, useNotify, aboutTexts, coachTexts, guideTexts, remoteTexts, MHelpTiles } from 'foundation-ui/vue'
-import { helpTileTexts, aboutLine } from 'foundation-ui/help-tiles'
+import { MPage, MSection, MGroup, MItem, MChoiceItem, MSeg, MChip, MButton, MIcon, MFieldItem, MBanner, MSupportSheet, MSwitch, useNotify, aboutTexts, coachTexts, guideTexts, remoteTexts, MFeedbackCard } from 'foundation-ui/vue'
+import { helpTileTexts } from 'foundation-ui/help-tiles'
 import { SPONSORS } from '../config/sponsors.js'
 import ShortcutsSheet from './m3e/ShortcutsSheet.vue'
 import { usePanelPart } from '../composables/panelParts.js'
@@ -117,10 +102,7 @@ import { DESKTOP_LOCALES, LOCALE_NAMES } from '../desktop/i18n/merge.js'
 import { openBigScreenWithNotice } from '../composables/openBigScreen.js'
 import PanelOptions from './m3e/PanelOptions.vue'
 import { ROUTES } from '../composables/useRouter.js'
-import { useUpdateCheckTime } from '../composables/useUpdateCheckTime.js'
-import { useUpdateSource } from '../composables/useUpdateSource.js'
 import { desktopSettings, saveDesktopSettings } from '../desktop/composables/useDesktopSettings.js'
-import { MIRRORCHYAN_CDK_URL, UPDATE_SOURCES, cdkView, updateSourceTexts } from 'foundation-ui/update'
 import { DEFAULT_CORE_TARGET, readCoreTarget, writeCoreTarget } from '../composables/coreTarget.js'
 const props = defineProps({
   page: { type: String, required: true },
@@ -131,17 +113,14 @@ const props = defineProps({
   localeChoice: { type: String, default: 'system' },
   /** the language the system resolves to ('zh' or 'en'), for the line 跟随系统 · 简体中文 */
   systemLocale: { type: String, default: 'en' },
-  includePrerelease: Boolean,
   currentVersion: { type: String, default: '' },
   clipboardSyncEnabled: Boolean,
   /** the word of the sync state (clipboardStatusView.js): connected | degraded | ... */
   clipboardSyncState: { type: String, default: 'unknown' },
   isAdmin: Boolean,
   actions: { type: Object, required: true },
-  /** the state of the update check for the tile of 软件更新 and the second line of 关于: { state, installed, next, checkedAt } (SidebarMenu) */
-  update: { type: Object, default: () => ({ state: 'idle' }) },
 })
-const emit = defineEmits(['theme-change', 'locale-change', 'channel-change', 'webui-navigate', 'open-guide', 'open-remote', 'open-about', 'open-doctor', 'check-update', 'open-update'])
+const emit = defineEmits(['theme-change', 'locale-change', 'webui-navigate', 'open-guide', 'open-remote', 'open-about', 'open-doctor'])
 const { t } = useI18n()
 const notify = useNotify()
 const clipboardSyncWorking = computed(() => Boolean(desktopSettings.value.clipboardSyncEnabled) && props.clipboardSyncEnabled)
@@ -194,7 +173,7 @@ const remote = computed(() => remoteTexts(props.locale))
 const coach = computed(() => coachTexts(props.locale))
 const startCoach = () => window.dispatchEvent(new CustomEvent('foundation-coach-start'))
 const aboutText = computed(() => aboutTexts(props.locale))
-const aboutSub = computed(() => aboutLine(props.currentVersion || props.update.installed, props.update, helpTileTexts(props.locale)))
+const aboutSub = computed(() => props.currentVersion)
 const heading = computed(() => {
   const s = t.value.sidebar
   if (props.page === ROUTES.TOOLBOX) return { title: s.toolbox, description: s.toolboxDescription }
@@ -209,30 +188,10 @@ const localeOptions = computed(() => {
   const systemName = LOCALE_NAMES[props.systemLocale] || props.systemLocale
   return [{ value: 'system', label: guide.value.intro.followSystem + ' · ' + systemName }, ...DESKTOP_LOCALES.map((code) => ({ value: code, label: LOCALE_NAMES[code] }))]
 })
-const channelOptions = computed(() => [{ value: false, label: t.value.sidebar.stableChannel }, { value: true, label: t.value.sidebar.betaChannel }])
-const lastCheck = useUpdateCheckTime()
-// the update source and the Mirror酱 CDK (the CDK stays in the native side; this window only sets it and asks about it)
-const updateSource = useUpdateSource()
-const src = computed(() => updateSourceTexts(props.locale))
-const cdkDraft = ref('')
-// the state of the CDK and its sentences are the same words as in the first run (foundation-ui/update cdkView)
-const cdkResult = computed(() => cdkView(updateSource.status.value, src.value, { lastValid: updateSource.lastValid.value }))
-const saveCdk = async () => { if (await updateSource.saveCdk(cdkDraft.value)) cdkDraft.value = '' }
-onMounted(() => { void updateSource.refresh() })
 const sponsorOpen = ref(false)
 // 快捷键手册 (帮助与关于, and the toolbar menu's item of the same name)
 const shortcutsOpen = ref(false)
 usePanelPart('shortcuts', () => (props.page === ROUTES.HELP ? (shortcutsOpen.value = true) : false))
-const checkingUpdate = ref(false)
-const checkUpdate = async () => {
-  if (checkingUpdate.value) return
-  checkingUpdate.value = true
-  try {
-    await props.actions.handleCheckForUpdates()
-  } finally {
-    checkingUpdate.value = false
-  }
-}
 </script>
 
 <style scoped>

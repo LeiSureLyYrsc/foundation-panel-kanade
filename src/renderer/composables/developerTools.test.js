@@ -44,18 +44,16 @@ test('the scale of a simulation is a whole percentage, and nothing means the rea
   assert.equal(percentOf('200'), 200)
 })
 test('the tools ask the native side with the names and the arguments the commands take', async () => {
-  const invoke = fakeInvoke({ get_include_prerelease_preference: false, check_for_updates_for_channel: { is_latest: false, version: '2026.1105.1' }, dev_get_state: { cover: 'fast', coldCloak: false, dpi: 192 } })
+  const invoke = fakeInvoke({ dev_get_state: { cover: 'fast', coldCloak: false, dpi: 192 } })
   const tools = createDeveloperTools({ invoke, settings: { get: () => ({ devMode: true, logLevel: 'debug' }), save: async () => {} } })
   await tools.window.setCover('adaptive'); await tools.window.setCloak(true); await tools.window.simulateDpi(150); await tools.window.simulateDpi(0)
-  await tools.webview.devtools(); await tools.webview.clearCache(); await tools.update.channel.set('prerelease')
+  await tools.webview.devtools(); await tools.webview.clearCache()
   const names = Object.fromEntries(invoke.calls.map(([n, a]) => [n, a]))
   assert.deepEqual(names.dev_set_cover_mode, { mode: 'adaptive' })
   assert.deepEqual(names.dev_set_cold_cloak, { on: true })
   assert.deepEqual(invoke.calls.filter(([n]) => n === 'dev_simulate_dpi').map(([, a]) => a.percent), [150, 100])
-  assert.deepEqual(names.set_include_prerelease_preference, { include: true })
   assert.ok('dev_open_devtools' in names && 'dev_clear_webview_cache' in names)
-  assert.deepEqual(await tools.update.check(), { latest: false, version: '2026.1105.1' })
-  assert.deepEqual(invoke.calls.at(-1), ['check_for_updates_for_channel', { channel: 'stable' }])
+  assert.equal(tools.update, undefined)
   assert.equal(await tools.debugOutput.get(), true)
   assert.equal(await tools.logLevel.get(), 'debug')
 })
@@ -96,10 +94,11 @@ test('the raw reachability answer keeps the status, the time and the body', asyn
   } finally { globalThis.fetch = realFetch }
 })
 test('the environment is gathered from the commands that exist and survives one that fails', async () => {
-  const invoke = fakeInvoke({ get_system_info: { app_version: '2026.1104.1', os_version: 'Windows 11', arch: 'x86_64' }, get_gpus: ['RTX 4080'], dev_environment: { webview: '156.0', target: 'x86_64' }, get_include_prerelease_preference: new Error('no') })
+  const invoke = fakeInvoke({ get_system_info: { app_version: '2026.1104.1', os_version: 'Windows 11', arch: 'x86_64' }, get_gpus: ['RTX 4080'], dev_environment: { webview: '156.0', target: 'x86_64' } })
   const tools = createDeveloperTools({ invoke, settings: { get: () => ({}), save: async () => {} }, hostVersion: async () => 'Sunshine 1', win: { devicePixelRatio: 2, screen: { width: 1920, height: 1080 } } })
   const env = await tools.environment()
   assert.equal(env.version, '2026.1104.1'); assert.equal(env.gpu, 'RTX 4080'); assert.equal(env.webview, '156.0'); assert.equal(env.display, '3840x2160 @200%'); assert.equal(env.host, 'Sunshine 1'); assert.equal(env.channel, '')
+  assert.ok(invoke.calls.every(([name]) => !/update|prerelease/.test(name)))
 })
 
 test('the environment is asked once for what does not change, and a slow probe never holds it: left out now, kept when it arrives', async () => {
@@ -111,7 +110,6 @@ test('the environment is asked once for what does not change, and a slow probe n
     if (cmd === 'get_system_info') return { app_version: '1', os_version: 'Windows 11', arch: 'x86_64' }
     if (cmd === 'get_gpus') return ['RTX 4080']
     if (cmd === 'dev_environment') return { webview: '156.0', target: 'x86_64' }
-    if (cmd === 'get_include_prerelease_preference') return false
     if (cmd === 'get_component_inventory') return slowComponents
     throw new Error(cmd)
   }
@@ -120,7 +118,7 @@ test('the environment is asked once for what does not change, and a slow probe n
   const started = Date.now()
   const first = await tools.environment()
   assert.ok(Date.now() - started < 1000, 'the environment is back after the short waits, not after the slow probes')
-  assert.equal(first.gpu, 'RTX 4080'); assert.equal(first.host, ''); assert.deepEqual(first.components, []); assert.equal(first.channel, 'stable')
+  assert.equal(first.gpu, 'RTX 4080'); assert.equal(first.host, ''); assert.deepEqual(first.components, []); assert.equal(first.channel, '')
   releaseComponents([{ id: 'host', installed: true }])
   await new Promise((resolve) => setTimeout(resolve, 5))
   const second = await tools.environment()

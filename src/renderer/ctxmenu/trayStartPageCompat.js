@@ -70,3 +70,28 @@ export function trayStartPageCompat(foundationUi) {
     },
   }
 }
+
+// The shared tray library is also used by products that still offer updates.
+// Strip the update action from this product's compiled tray models, editor and card.
+export function trayWithoutSelfUpdates(foundationUi) {
+  const model = resolve(foundationUi, 'src/tray/trayModel.js')
+  const row = resolve(foundationUi, 'src/vue/MTrayRow.vue')
+  return {
+    name: 'panel-tray-without-self-updates',
+    enforce: 'pre',
+    transform(source, id) {
+      if (id.includes('?')) return null
+      if (resolve(id) === row) {
+        const button = source.match(/    <button class="m-tray__update"[^>]*@click="act\('check_update'\)">[\s\S]*?    <\/button>\r?\n/)?.[0]
+        if (!button) throw new Error('[panel-tray] expected the shared update card button')
+        return { code: replaceOnce(source, button, ''), map: null }
+      }
+      if (resolve(id) !== model) return null
+      let output = replaceOnce(source.replaceAll('\r\n', '\n'), "  ...(withUpdate ? [item('check_update'), divider] : []),\n", '')
+      output = replaceOnce(output, ", item('check_update', { badge: 'update' })", '')
+      output = replaceOnce(output, "'auto_start', 'check_update'])", "'auto_start'])")
+      output = output.replace(/'check_update', /g, '')
+      return { code: output, map: null }
+    },
+  }
+}

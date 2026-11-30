@@ -7,7 +7,7 @@
     <DevFlags v-else-if="page === ROUTES.DEV_FLAGS" :locale="locale" />
     <DevBuild v-else-if="page === ROUTES.DEV_BUILD" :locale="locale" :environment="tools.environment" @notify="(text) => $emit('notify', text)" />
     <DevTests v-else-if="page === ROUTES.DEV_TESTS" :locale="locale" :tools="tools" :trigger-error="triggerError" :consent-on="consent === 'on'" :consent-ready="consentReady" @notify="(text) => $emit('notify', text)" />
-    <MDeveloperPage v-else :locale="locale" :tools="tools" :api-base="apiBase" :omit="['render', 'api', 'env', 'host', 'telemetry']" @disabled="$emit('disabled')" @notify="(text) => $emit('notify', text)" />
+    <MDeveloperPage v-else :locale="locale" :tools="tools" :api-base="apiBase" :omit="['render', 'api', 'env', 'host', 'telemetry', 'update']" @disabled="$emit('disabled')" @notify="(text) => $emit('notify', text)" />
   </MPage>
 </template>
 
